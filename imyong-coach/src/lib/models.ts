@@ -33,10 +33,15 @@ export const MODEL_OPTIONS: ModelOption[] = [
   },
 ];
 
-/** 모델 id → 화면 표시 이름 (목록에 없으면 id 그대로) */
+/** 모델 id → 화면 표시 이름 (목록에 없으면 'gemini-2.5-pro' → 'Gemini 2.5 Pro'처럼 읽기 쉽게) */
 export function modelLabel(id: string | null | undefined): string {
   if (!id) return "";
-  return MODEL_OPTIONS.find((m) => m.id === id)?.label ?? id;
+  const known = MODEL_OPTIONS.find((m) => m.id === id)?.label;
+  if (known) return known;
+  return id
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
 }
 
 /**

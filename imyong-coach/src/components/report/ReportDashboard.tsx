@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, FileJson, FolderOpen, History, Info, Video, X } from "lucide-react";
+import { ArrowLeft, ClipboardPen, FileJson, FolderOpen, History, Info, LoaderCircle, Video, X } from "lucide-react";
+import { Card } from "@/components/ui/Card";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { AlternativeList } from "@/components/report/AlternativeList";
 import { ConditionChecks } from "@/components/report/ConditionChecks";
 import { DomainSummary } from "@/components/report/DomainSummary";
 import { FlowChecklistCard } from "@/components/report/FlowChecklistCard";
 import { FollowUpBanner, FollowUpCard } from "@/components/report/FollowUpCard";
+import { NextPracticeCard } from "@/components/report/NextPracticeCard";
 import { PipelineStatus } from "@/components/report/PipelineStatus";
 import { PrintButton, PrintableReport, usePrintMode, type PdfName, type PrintInfo } from "@/components/report/PrintReport";
 import { PromptSummary } from "@/components/report/PromptSummary";
@@ -72,6 +74,7 @@ function SessionDashboard() {
   const historyCount = useHistoryStore((s) => s.records.length);
   const selfScore = useSessionStore((s) => s.selfScore);
   const finishedAt = useSessionStore((s) => s.pipeline.finishedAt);
+  const running = useSessionStore((s) => s.pipeline.status === "running");
   const meta = useSessionStore((s) => s.analysisMeta);
 
   useEffect(() => {
@@ -81,6 +84,8 @@ function SessionDashboard() {
   // 실제 분석 결과가 없으면, 입력 화면에서 고른 모드의 샘플 리포트를 보여 줍니다.
   const isSample = realReport === null;
   const report = realReport ?? SAMPLE_REPORTS[sessionMode];
+  // 첫 분석이 진행 중이면 샘플 대신 '준비 중' 화면 (샘플 점수를 내 결과로 착각하지 않도록)
+  const waiting = isSample && running;
   // 실제 결과는 분석에 쓴 시간 조건으로, 샘플은 지금 입력한 조건으로 비교
   const timing: Timing = {
     durationSec: video?.durationSec ?? processed?.durationSec ?? null,
@@ -102,13 +107,13 @@ function SessionDashboard() {
       }
     : null;
 
-  const banner = isSample ? (
+  const banner = isSample && !waiting ? (
     <p className="mb-4 flex flex-wrap items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
       <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         지금 보이는 리포트는 <b>{MODE_META[report.mode].label} 채점표 미리보기용 샘플 데이터</b>입니다.
         {video
-          ? " 'AI 분석 시작'을 누르면 내 영상의 실제 분석 결과로 바뀝니다."
+          ? " 입력 화면에서 'AI 분석 시작'을 누르면 내 영상의 실제 분석 결과로 바뀝니다."
           : " 입력 화면에서 영상을 올리고 분석을 시작하세요."}
       </span>
       {historyCount > 0 && (
@@ -127,6 +132,7 @@ function SessionDashboard() {
       banner={banner}
       prompt={<PromptSummary mode={sessionMode} text={promptText} image={promptImage} timeLimits={timing.timeLimits} />}
       status={<PipelineStatus />}
+      waiting={waiting}
       timing={timing}
       self={{ score: selfScore, canScore: video !== null, aiAvailable: !isSample }}
       printInfo={{
@@ -241,6 +247,7 @@ function DashboardShell({
   banner,
   prompt,
   status,
+  waiting = false,
   timing,
   self,
   printInfo,
@@ -252,6 +259,8 @@ function DashboardShell({
   banner: React.ReactNode;
   prompt: React.ReactNode;
   status: React.ReactNode;
+  /** 첫 분석 진행 중 (리포트 대신 준비 중 화면) */
+  waiting?: boolean;
   timing: Timing;
   self: SelfScoreContext;
   printInfo: PrintInfo;
@@ -259,6 +268,8 @@ function DashboardShell({
 }) {
   const printing = usePrintMode(pdfName);
   const [printTranscript, setPrintTranscript] = useState(false);
+  // 기다리는 동안 자기 채점을 열었다면, 결과가 나오면 바로 'AI와 비교' 화면(자기 채점 탭)으로
+  const [selfFirst, setSelfFirst] = useState(false);
   return (
     <VideoSeekProvider hasVideo={Boolean(media?.url)}>
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:hidden">
@@ -273,13 +284,15 @@ function DashboardShell({
           <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
             {MODE_META[report.mode].label}
           </span>
-          <div className="ml-auto">
-            <PrintButton
-              includeTranscript={printTranscript}
-              onIncludeTranscriptChange={setPrintTranscript}
-              hasTranscript={Boolean(report.transcript?.length)}
-            />
-          </div>
+          {!waiting && (
+            <div className="ml-auto">
+              <PrintButton
+                includeTranscript={printTranscript}
+                onIncludeTranscriptChange={setPrintTranscript}
+                hasTranscript={Boolean(report.transcript?.length)}
+              />
+            </div>
+          )}
         </div>
 
         {banner}
@@ -293,13 +306,23 @@ function DashboardShell({
 
           <div className="min-w-0 space-y-4">
             {status}
-            {/* 모드나 기록이 바뀌면 탭 상태를 초기화 */}
-            <ReportTabs key={tabsKey} report={report} timing={timing} self={self} />
+            {waiting ? (
+              <WaitingPanel mode={report.mode} self={self} onOpenSelf={() => setSelfFirst(true)} />
+            ) : (
+              /* 모드나 기록이 바뀌면 탭 상태를 초기화 */
+              <ReportTabs
+                key={tabsKey}
+                report={report}
+                timing={timing}
+                self={self}
+                initialTab={selfFirst ? "self" : "overview"}
+              />
+            )}
           </div>
         </div>
       </div>
 
-      {printing && (
+      {printing && !waiting && (
         <PrintableReport
           report={report}
           info={printInfo}
@@ -311,6 +334,60 @@ function DashboardShell({
         />
       )}
     </VideoSeekProvider>
+  );
+}
+
+/** 첫 분석이 끝나기 전: 리포트 자리 안내 + 기다리는 동안 자기 채점 */
+function WaitingPanel({
+  mode,
+  self,
+  onOpenSelf,
+}: {
+  mode: AnalysisReport["mode"];
+  self: SelfScoreContext;
+  onOpenSelf: () => void;
+}) {
+  const [showSelf, setShowSelf] = useState(false);
+  const open = () => {
+    setShowSelf(true);
+    onOpenSelf();
+  };
+  // 진행 카드의 '자기 채점하기' 버튼
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== "self") return;
+      setShowSelf(true);
+      onOpenSelf();
+    };
+    window.addEventListener(OPEN_REPORT_TAB_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_REPORT_TAB_EVENT, onOpen);
+  }, [onOpenSelf]);
+  const selfDone = self.score?.mode === mode;
+
+  return (
+    <div className="space-y-4">
+      <Card className="px-5 py-6">
+        <p className="flex items-center gap-2 font-semibold text-slate-800">
+          <LoaderCircle className="size-4 animate-spin text-indigo-600" aria-hidden />
+          분석이 끝나면 여기에 리포트가 나타나요
+        </p>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+          보통 1~5분 걸려요. 다른 화면으로 옮겨도 분석은 계속되고, 끝나면 기록에 자동으로 저장돼요. (브라우저 창을 닫으면
+          멈춰요)
+        </p>
+        {!showSelf && (
+          <button
+            type="button"
+            onClick={open}
+            className="mt-3 flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-indigo-700 shadow-sm ring-1 ring-indigo-200 hover:bg-indigo-50"
+          >
+            <ClipboardPen className="size-4" aria-hidden />
+            {selfDone ? "자기 채점 다시 보기" : "기다리는 동안 자기 채점하기"}
+          </button>
+        )}
+      </Card>
+      {showSelf && <SelfScorePanel rubric={getRubric(mode)} selfScore={self.score} canScore={self.canScore} aiScores={null} />}
+    </div>
   );
 }
 
@@ -327,8 +404,18 @@ type TabId =
   | "checklist"
   | "self";
 
-function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: Timing; self: SelfScoreContext }) {
-  const [tab, setTab] = useState<TabId>("overview");
+function ReportTabs({
+  report,
+  timing,
+  self,
+  initialTab = "overview",
+}: {
+  report: AnalysisReport;
+  timing: Timing;
+  self: SelfScoreContext;
+  initialTab?: TabId;
+}) {
+  const [tab, setTab] = useState<TabId>(initialTab);
 
   // 진행 카드의 "기다리는 동안 자기 채점하기" 등에서 탭 전환
   useEffect(() => {
@@ -380,6 +467,7 @@ function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: 
           <>
             {report.followUp && <FollowUpBanner followUp={report.followUp} onOpen={() => setTab("followUp")} />}
             <ScoreOverview report={report} rubric={rubric} />
+            <NextPracticeCard report={report} />
             {report.mode === "interview" && <DomainSummary scores={report.scores} />}
             {report.mode === "demo" && <ConditionChecks checks={report.conditionChecks} />}
             <TimeUsageCard report={report} durationSec={timing.durationSec} timeLimits={timing.timeLimits} />

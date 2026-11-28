@@ -12,7 +12,7 @@ export const MODE_META: Record<
   interview: {
     label: "심층면접",
     sublabel: "구상형 · 즉답형",
-    description: "공고문 5개 영역과 태도·전달력을 채점하고, 문항별 평가와 자기점검표를 제공합니다.",
+    description: "공고문 5개 영역과 태도·전달력을 채점하고, 문항별 평가·자기점검표·스터디 피드백 양식을 제공합니다.",
     promptPlaceholder:
       "예) [구상형 1번] 통합학급 담임교사가 특수교육대상학생의 문제행동 때문에 협력을 꺼립니다. 특수교사로서 협력을 이끌어 낼 방안을 2가지 말하시오.",
     alternativeLabel: "대체 답변",
@@ -20,7 +20,7 @@ export const MODE_META: Record<
   demo: {
     label: "수업실연",
     sublabel: "수업조건 반영",
-    description: "교사의 기본 자세·수업 운영 능력·특수교과의 수업 3개 영역과 수업 조건 반영 여부를 채점합니다.",
+    description: "교사의 기본 자세·수업 운영 능력·특수교과의 수업 3개 영역을 채점하고, 수업 조건 반영과 수업 흐름(도입–전개–정리)을 점검합니다.",
     promptPlaceholder:
       "예) 기본교육과정 국어, 초등 3~4학년군 / 학습목표: 상황에 맞는 인사말을 할 수 있다.\n[조건] ① AAC를 활용할 것 ② 모둠 활동을 포함할 것 ③ 행동지원 전략을 1가지 이상 제시할 것",
     alternativeLabel: "대체 발문",

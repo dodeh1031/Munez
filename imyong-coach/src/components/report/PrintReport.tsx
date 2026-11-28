@@ -9,6 +9,7 @@ import { DomainSummary } from "@/components/report/DomainSummary";
 import { FlowChecklistCard } from "@/components/report/FlowChecklistCard";
 import { StudyFeedbackForm } from "@/components/report/StudyFeedbackForm";
 import { FollowUpCard } from "@/components/report/FollowUpCard";
+import { NextPracticeCard } from "@/components/report/NextPracticeCard";
 import { QuestionEvalList } from "@/components/report/QuestionEvalList";
 import { RubricTable } from "@/components/report/RubricTable";
 import { ScoreOverview } from "@/components/report/ScoreOverview";
@@ -207,6 +208,7 @@ export function PrintableReport({
 
       <div className="space-y-4">
         <ScoreOverview report={report} rubric={rubric} />
+        <NextPracticeCard report={report} />
         {report.followUp && (
           <FollowUpCard followUp={report.followUp} currentOverall={overallScore(rubric, report.scores)} />
         )}
