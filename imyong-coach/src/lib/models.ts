@@ -2,7 +2,8 @@ import type { TokenUsage } from "@/lib/gemini/events";
 
 /**
  * 화면에서 고를 수 있는 분석 모델 (브라우저·서버 공용)
- * 새 모델이 나오면 이 목록만 고치면 됩니다. (.env.local의 GEMINI_MODEL도 항상 선택지에 포함)
+ * 새 모델이 나오면 이 목록만 고치면 됩니다. 화면 선택지와 서버가 받는 모델이 모두 이 목록으로 정해집니다.
+ * (.env.local의 GEMINI_MODEL은 이 목록에 있는 모델일 때만 기본 선택으로 쓰임)
  */
 export interface ModelOption {
   id: string;

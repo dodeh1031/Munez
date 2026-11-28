@@ -17,16 +17,22 @@ const THINKING_LEVELS: Record<string, ThinkingLevel> = {
 
 /**
  * 기본 모델 — Gemini 4 Hydrogen (평소 연습용: 저렴, 근거를 지어낼 확률이 낮은 편)
- * 화면에서 분석마다 Neon 등으로 바꿀 수 있음. gemini-4-argon·gemini-2.5-pro는 목록에서 빠지거나 종료 중
+ * 쓸 수 있는 모델은 src/lib/models.ts의 목록뿐입니다(화면에서 분석마다 고름).
  */
 export const DEFAULT_MODEL = "gemini-4-hydrogen";
+
+const isListed = (id: string | null | undefined) => Boolean(id && MODEL_OPTIONS.some((m) => m.id === id));
 
 /** .env.local 설정값 (서버에서만 읽음 — API 키는 브라우저로 절대 전달되지 않음) */
 export function getGeminiConfig() {
   const resolutionKey = (process.env.GEMINI_MEDIA_RESOLUTION ?? "low").trim().toLowerCase();
+  // GEMINI_MODEL은 목록에 있는 모델일 때만 기본값으로 씀 (예전 .env.local의 gemini-4-argon 등은 무시)
+  const envModel = process.env.GEMINI_MODEL?.trim() || null;
   return {
     apiKey: process.env.GEMINI_API_KEY?.trim() || null,
-    model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL,
+    model: envModel && isListed(envModel) ? envModel : DEFAULT_MODEL,
+    /** .env.local에 적혀 있지만 목록에 없어 쓰지 않는 모델 (화면 안내용) */
+    ignoredModel: envModel && !isListed(envModel) ? envModel : null,
     /** 추론 깊이 (Gemini 3·4 계열): low | medium | high | xhigh. 비우면 모델 기본값 (Neon은 high) */
     thinkingLevel: THINKING_LEVELS[(process.env.GEMINI_THINKING_LEVEL ?? "").trim().toLowerCase()] ?? null,
     /** 영상 프레임당 토큰: low ≈ 64, medium ≈ 256. 15분 영상 기준 low가 토큰을 약 1/3로 줄임 */
@@ -41,10 +47,9 @@ export function getGeminiConfig() {
 
 export type GeminiConfig = ReturnType<typeof getGeminiConfig>;
 
-/** 화면에서 고른 모델이 허용 목록(또는 .env.local 모델)에 있으면 그 모델, 아니면 기본 모델 */
+/** 화면에서 고른 모델이 목록에 있으면 그 모델, 아니면 기본 모델 */
 export function resolveModel(config: GeminiConfig, requested: string | null | undefined): string {
-  if (requested && (requested === config.model || MODEL_OPTIONS.some((m) => m.id === requested))) return requested;
-  return config.model;
+  return requested && isListed(requested) ? requested : config.model;
 }
 
 export function createGeminiClient(config: GeminiConfig & { apiKey: string }) {

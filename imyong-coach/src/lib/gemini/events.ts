@@ -98,4 +98,6 @@ export interface GeminiClientConfig {
   hasApiKey: boolean;
   mock: boolean;
   options: { id: string; label: string; badge: string; description: string }[];
+  /** .env.local의 GEMINI_MODEL이 목록에 없어 쓰지 않는 경우 그 값 */
+  ignoredModel?: string | null;
 }

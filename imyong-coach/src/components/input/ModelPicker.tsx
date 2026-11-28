@@ -75,6 +75,11 @@ export function ModelPicker() {
           );
         })}
       </fieldset>
+      {config.ignoredModel && (
+        <p className="text-xs text-slate-400">
+          .env.local에 적힌 &lsquo;{config.ignoredModel}&rsquo;는 목록에 없는 모델이라 쓰지 않아요.
+        </p>
+      )}
       <p className="text-xs text-slate-500">
         무료 등급 키로 분석하면 Google이 업로드한 영상과 응답을 서비스 개선에 활용할 수 있어요(결제를 연결한 유료 등급은
         활용하지 않음). 학생이나 다른 사람이 나오는 영상은 올리지 마세요.

@@ -14,17 +14,12 @@ export async function GET(request: Request) {
   const foreign = foreignRequestReason(request);
   if (foreign) return Response.json({ error: foreign }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const config = getGeminiConfig();
-  const options = MODEL_OPTIONS.some((m) => m.id === config.model)
-    ? MODEL_OPTIONS
-    : [
-        ...MODEL_OPTIONS,
-        { id: config.model, label: config.model, badge: ".env.local 설정", description: "GEMINI_MODEL에 적어 둔 모델" },
-      ];
   const body: GeminiClientConfig = {
     defaultModel: config.model,
     hasApiKey: Boolean(config.apiKey),
     mock: config.mock,
-    options,
+    options: MODEL_OPTIONS.map(({ id, label, badge, description }) => ({ id, label, badge, description })),
+    ignoredModel: config.ignoredModel,
   };
   return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 }
