@@ -25,7 +25,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none]"
+      className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1"
     >
       {tabs.map((tab) => {
         const selected = tab.id === value;

@@ -45,7 +45,13 @@ export function RubricTable({ rubric, scores }: { rubric: Rubric; scores: Rubric
                           <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{criterion.description}</p>
                         </div>
                         <div className="shrink-0 pt-0.5">
-                          {result ? <ScorePips score={result.score} /> : <span className="text-xs text-slate-400">미채점</span>}
+                          {result ? (
+                            <ScorePips score={result.score} />
+                          ) : (
+                            <span className="text-xs text-slate-400" title="이 기준이 추가되기 전에 분석한 기록이에요">
+                              기록 없음
+                            </span>
+                          )}
                         </div>
                       </div>
                       {result?.evidence && (

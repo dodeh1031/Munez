@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FLOW_ITEM_IDS, FLOW_STATUS_IDS } from "@/lib/rubrics/demo";
 import type { Rubric } from "@/lib/rubrics/types";
 import {
   CHECKLIST_ITEM_IDS,
@@ -85,6 +86,16 @@ export const conditionCheckSchema = z.object({
   evidence: z.string().describe("판단 근거"),
 });
 export type ConditionCheck = z.infer<typeof conditionCheckSchema>;
+
+/** 수업 흐름 점검 (초등특수 수업실연 평가 체크리스트 ○△×) */
+export const flowCheckResultSchema = z.object({
+  status: z
+    .enum(FLOW_STATUS_IDS)
+    .describe("done=했음(○), partial=부분적으로(△), missing=해야 했는데 빠짐(×), na=해당 없음·영상에서 확인 불가"),
+  at: optionalTimestamp,
+  note: z.string().describe("관찰 메모 (어느 활동에서 어떻게 했는지/무엇이 빠졌는지). na이면 빈 문자열"),
+});
+export type FlowCheckResult = z.infer<typeof flowCheckResultSchema>;
 
 /* 심층면접 전용 */
 const questionEvalShape = {
@@ -187,6 +198,8 @@ export const demoReportSchema = z.object({
   mode: z.literal("demo"),
   ...reportBase,
   conditionChecks: z.array(conditionCheckSchema),
+  /** 수업 흐름 점검 (예전 기록에는 없음) */
+  flowChecklist: z.record(z.string(), flowCheckResultSchema).optional(),
 });
 
 export const interviewReportSchema = z.object({
@@ -238,6 +251,7 @@ export function buildResponseSchema(rubric: Rubric, followUpIds: string[] = []) 
       transcript,
       segments,
       conditionChecks: z.array(conditionCheckSchema).describe("수업 조건별 반영 여부"),
+      flowChecklist: fixedKeys(FLOW_ITEM_IDS, () => flowCheckResultSchema).describe("수업 흐름 점검 (도입–전개–정리)"),
       scores,
       alternatives,
       ...followUp,

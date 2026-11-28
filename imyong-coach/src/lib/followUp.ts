@@ -1,6 +1,7 @@
 import type { PreviousFeedback } from "@/lib/gemini/events";
 import type { HistoryRecord } from "@/lib/history/types";
 import { getRubric, overallScore } from "@/lib/rubrics";
+import { DEMO_FLOW_CHECKLIST } from "@/lib/rubrics/demo";
 import { INTERVIEW_CHECKLIST } from "@/lib/rubrics/interview";
 import type { EvalMode } from "@/lib/schema/report";
 
@@ -44,17 +45,23 @@ export function buildPreviousFeedback(record: HistoryRecord): PreviousFeedback |
       .filter((s) => s.sentiment === "critical")
       .map((s) => ({ source: `구간 피드백 ${s.start}`, text: `${s.title} — ${s.suggestion}` })),
   );
-  // 3) 수업 조건 미충족 / 자기점검표 보완 필요
+  // 3) 수업 조건 미충족 · 수업 흐름에서 빠진 단계 / 자기점검표 보완 필요
   if (report.mode === "demo") {
-    bucket(
-      2,
-      report.conditionChecks
+    const flowLabels = new Map(DEMO_FLOW_CHECKLIST.flatMap((g) => g.items.map((i) => [i.id, `${g.label} · ${i.label}`] as const)));
+    bucket(3, [
+      ...report.conditionChecks
         .filter((c) => c.status !== "met")
         .map((c) => ({
           source: c.status === "missed" ? "수업 조건 미충족" : "수업 조건 부분 충족",
           text: `${c.condition} — ${c.evidence}`,
         })),
-    );
+      ...Object.entries(report.flowChecklist ?? {})
+        .filter(([, r]) => r.status === "missing")
+        .map(([id, r]) => ({
+          source: "수업 흐름 점검 ×",
+          text: `${flowLabels.get(id) ?? id}${r.note ? ` — ${r.note}` : ""}`,
+        })),
+    ]);
   } else {
     const labels = new Map(INTERVIEW_CHECKLIST.flatMap((g) => g.items.map((i) => [i.id, i.label] as const)));
     bucket(

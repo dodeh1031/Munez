@@ -6,6 +6,8 @@ import { ArrowLeft, FileJson, FolderOpen, History, Info, Video, X } from "lucide
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { AlternativeList } from "@/components/report/AlternativeList";
 import { ConditionChecks } from "@/components/report/ConditionChecks";
+import { DomainSummary } from "@/components/report/DomainSummary";
+import { FlowChecklistCard } from "@/components/report/FlowChecklistCard";
 import { FollowUpBanner, FollowUpCard } from "@/components/report/FollowUpCard";
 import { PipelineStatus } from "@/components/report/PipelineStatus";
 import { PrintButton, PrintableReport, usePrintMode, type PdfName, type PrintInfo } from "@/components/report/PrintReport";
@@ -17,6 +19,7 @@ import { SegmentFeedbackList } from "@/components/report/SegmentFeedbackList";
 import { SelfChecklist } from "@/components/report/SelfChecklist";
 import { SelfScorePanel } from "@/components/report/SelfScorePanel";
 import { SpeechMetricsCard, TranscriptCard } from "@/components/report/SpeechMetricsCard";
+import { StudyFeedbackForm } from "@/components/report/StudyFeedbackForm";
 import { TimeUsageCard } from "@/components/report/TimeUsageCard";
 import { VideoPanel, type PlaybackMedia } from "@/components/report/VideoPanel";
 import { VideoSeekProvider } from "@/components/report/VideoSeekContext";
@@ -314,6 +317,8 @@ function DashboardShell({
 type TabId =
   | "overview"
   | "followUp"
+  | "flow"
+  | "studyForm"
   | "questions"
   | "rubric"
   | "segments"
@@ -345,6 +350,7 @@ function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: 
     report.mode === "demo"
       ? [
           { id: "overview", label: "종합" },
+          ...(report.flowChecklist ? [{ id: "flow" as const, label: "수업 흐름" }] : []),
           { id: "rubric", label: "채점표" },
           { id: "segments", label: "구간 피드백", count: report.segments.length },
           { id: "alternatives", label: altLabel, count: report.alternatives.length },
@@ -354,6 +360,7 @@ function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: 
       : [
           { id: "overview", label: "종합" },
           { id: "questions", label: "문항별", count: report.questions.length },
+          { id: "studyForm", label: "스터디 양식" },
           { id: "rubric", label: "채점표" },
           { id: "segments", label: "구간 피드백", count: report.segments.length },
           { id: "alternatives", label: altLabel, count: report.alternatives.length },
@@ -363,7 +370,7 @@ function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: 
         ];
   // '지난 피드백' 탭은 종합 바로 다음
   const tabs = [modeTabs[0], ...followUpTab, ...modeTabs.slice(1)];
-  const current = tab === "followUp" && !report.followUp ? "overview" : tab;
+  const current = tabs.some((t) => t.id === tab) ? tab : "overview";
 
   return (
     <div className="min-w-0 space-y-4">
@@ -373,10 +380,15 @@ function ReportTabs({ report, timing, self }: { report: AnalysisReport; timing: 
           <>
             {report.followUp && <FollowUpBanner followUp={report.followUp} onOpen={() => setTab("followUp")} />}
             <ScoreOverview report={report} rubric={rubric} />
+            {report.mode === "interview" && <DomainSummary scores={report.scores} />}
             {report.mode === "demo" && <ConditionChecks checks={report.conditionChecks} />}
             <TimeUsageCard report={report} durationSec={timing.durationSec} timeLimits={timing.timeLimits} />
           </>
         )}
+        {current === "flow" && report.mode === "demo" && report.flowChecklist && (
+          <FlowChecklistCard checklist={report.flowChecklist} />
+        )}
+        {current === "studyForm" && report.mode === "interview" && <StudyFeedbackForm report={report} />}
         {current === "followUp" && report.followUp && (
           <FollowUpCard followUp={report.followUp} currentOverall={overallScore(rubric, report.scores)} />
         )}

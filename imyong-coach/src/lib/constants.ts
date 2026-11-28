@@ -47,6 +47,14 @@ export const FOLLOW_UP_STATUS_META = {
   not_observed: { label: "판단 불가", className: "bg-slate-50 text-slate-600 ring-slate-200" },
 } as const;
 
+/** 수업 흐름 점검 ○△× */
+export const FLOW_STATUS_META = {
+  done: { mark: "○", label: "했음", className: "text-emerald-600" },
+  partial: { mark: "△", label: "부분적으로", className: "text-amber-600" },
+  missing: { mark: "×", label: "빠짐", className: "text-rose-600" },
+  na: { mark: "–", label: "해당 없음", className: "text-slate-300" },
+} as const;
+
 export const CHECK_STATUS_META = {
   pass: { label: "지킴", className: "text-emerald-600" },
   fail: { label: "보완 필요", className: "text-rose-600" },

@@ -1,6 +1,8 @@
 import "server-only";
 import { formatSeconds } from "@/lib/format";
 import { getRubric } from "@/lib/rubrics";
+import { FLOW_ITEM_IDS, FLOW_STATUS_IDS } from "@/lib/rubrics/demo";
+import { CHECKLIST_ITEM_IDS } from "@/lib/rubrics/interview";
 import { GeminiError } from "@/lib/gemini/server/errors";
 import type { PreviousFeedback } from "@/lib/gemini/events";
 import {
@@ -40,7 +42,31 @@ function makeTs(durationSec: number | null) {
 
 const clampScore = (v: unknown) => Math.min(5, Math.max(1, Math.round(Number(v)) || 1));
 
-function normalize(raw: unknown, durationSec: number | null, followUpIds: string[]): unknown {
+/** 점검표 형식 보정: 빠진 항목은 '확인 불가(na)'로 채우고, 모르는 상태값도 na로 (리포트 전체를 버리지 않도록) */
+function fillChecklist(
+  value: unknown,
+  ids: readonly string[],
+  statuses: readonly string[],
+  ts: (v: unknown, allowEmpty: boolean) => string,
+): Obj {
+  const src = asObj(value) ?? {};
+  return Object.fromEntries(
+    ids.map((id) => {
+      const item = asObj(src[id]);
+      const status = item && statuses.includes(String(item.status)) ? String(item.status) : "na";
+      return [
+        id,
+        {
+          status,
+          at: item ? ts(item.at, true) : "",
+          note: item && typeof item.note === "string" ? item.note : "",
+        },
+      ];
+    }),
+  );
+}
+
+function normalize(raw: unknown, durationSec: number | null, followUpIds: string[], mode: EvalMode): unknown {
   const root = asObj(raw);
   if (!root) return raw;
   const ts = makeTs(durationSec);
@@ -128,15 +154,8 @@ function normalize(raw: unknown, durationSec: number | null, followUpIds: string
       }
     }
   }
-  const checklist = asObj(root.checklist);
-  if (checklist) {
-    for (const item of Object.values(checklist)) {
-      const i = asObj(item);
-      if (!i) continue;
-      i.at = ts(i.at, true);
-      if (typeof i.note !== "string") i.note = "";
-    }
-  }
+  if (mode === "interview") root.checklist = fillChecklist(root.checklist, CHECKLIST_ITEM_IDS, ["pass", "fail", "na"], ts);
+  if (mode === "demo") root.flowChecklist = fillChecklist(root.flowChecklist, FLOW_ITEM_IDS, FLOW_STATUS_IDS, ts);
   return root;
 }
 
@@ -148,7 +167,7 @@ export function toReport(
 ): AnalysisReport {
   const rubric = getRubric(mode);
   const ids = previous?.items.map((p) => p.id) ?? [];
-  const parsed = buildResponseSchema(rubric, ids).safeParse(normalize(raw, durationSec, ids));
+  const parsed = buildResponseSchema(rubric, ids).safeParse(normalize(raw, durationSec, ids, mode));
   if (!parsed.success) {
     const issues = parsed.error.issues
       .slice(0, 3)

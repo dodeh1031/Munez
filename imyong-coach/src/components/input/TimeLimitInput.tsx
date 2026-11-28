@@ -41,6 +41,22 @@ export function TimeLimitInput() {
         />
       ) : (
         <>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              aria-pressed={t.preparedMin === 4 && t.instantMin === 5}
+              onClick={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
+              className={clsx(
+                "rounded-full px-2.5 py-1 font-medium ring-1 transition-colors",
+                t.preparedMin === 4 && t.instantMin === 5
+                  ? "bg-indigo-600 text-white ring-indigo-600"
+                  : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
+              )}
+            >
+              평가원 10분형 (구상형 1문항 4분 · 즉답형 2문항 각 2분 30초)
+            </button>
+            <span className="text-slate-400">지역마다 달라요 (예: 경기 15분)</span>
+          </div>
           <MinuteField
             label="구상형 답변 시간"
             hint="구상형 문항 전체 합계"
@@ -50,6 +66,7 @@ export function TimeLimitInput() {
           />
           <MinuteField
             label="즉답형 답변 시간"
+            hint="즉답형 문항 전체 합계"
             value={t.instantMin}
             presets={TIME_PRESETS.instant}
             onChange={(instantMin) => setTimeLimits({ instantMin })}

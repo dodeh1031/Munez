@@ -27,6 +27,17 @@ export interface Rubric {
   areas: RubricArea[];
 }
 
+/** 점검표(체크리스트) 항목 */
+export interface ChecklistItem {
+  id: string;
+  label: string;
+}
+export interface ChecklistGroup {
+  id: string;
+  label: string;
+  items: ChecklistItem[];
+}
+
 /** 세부 기준 5점 척도 (채점기준표의 1~5점) */
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 5;

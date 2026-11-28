@@ -5,6 +5,9 @@ import { flushSync } from "react-dom";
 import { Printer } from "lucide-react";
 import { AlternativeList } from "@/components/report/AlternativeList";
 import { ConditionChecks } from "@/components/report/ConditionChecks";
+import { DomainSummary } from "@/components/report/DomainSummary";
+import { FlowChecklistCard } from "@/components/report/FlowChecklistCard";
+import { StudyFeedbackForm } from "@/components/report/StudyFeedbackForm";
 import { FollowUpCard } from "@/components/report/FollowUpCard";
 import { QuestionEvalList } from "@/components/report/QuestionEvalList";
 import { RubricTable } from "@/components/report/RubricTable";
@@ -207,8 +210,11 @@ export function PrintableReport({
         {report.followUp && (
           <FollowUpCard followUp={report.followUp} currentOverall={overallScore(rubric, report.scores)} />
         )}
+        {report.mode === "interview" && <DomainSummary scores={report.scores} />}
         {report.mode === "demo" && <ConditionChecks checks={report.conditionChecks} />}
+        {report.mode === "demo" && report.flowChecklist && <FlowChecklistCard checklist={report.flowChecklist} />}
         <TimeUsageCard report={report} durationSec={durationSec} timeLimits={timeLimits} />
+        {report.mode === "interview" && <StudyFeedbackForm report={report} />}
         {report.mode === "interview" && <QuestionEvalList questions={report.questions} />}
         <RubricTable rubric={rubric} scores={report.scores} />
         <SegmentFeedbackList segments={report.segments} rubric={rubric} />
