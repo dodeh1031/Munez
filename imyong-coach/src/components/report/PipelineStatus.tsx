@@ -340,6 +340,7 @@ export function PipelineStatus() {
       </div>
       <p className="mt-2 text-xs text-slate-400">
         원본 영상은 브라우저 안에서 압축되고, Gemini에는 압축된 분석용 영상만 전송됩니다.
+        {pipeline.step === "analyze" && " AI 분석 중에 창이 닫혀도 분석은 계속되고, 다시 열면 결과를 기록에 저장해요."}
       </p>
     </div>
   );

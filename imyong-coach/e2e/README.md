@@ -4,7 +4,7 @@
 **실제 Gemini나 API 키는 쓰지 않습니다.** 가짜 Gemini 서버(`lib/fake-gemini.mjs`)가 응답하므로 비용이 들지 않습니다.
 
 ```bash
-npm run e2e                    # 전체 (5분 정도)
+npm run e2e                    # 전체 (7분 정도)
 npm run e2e -- history sync    # 파일 이름에 history·sync가 들어간 점검만
 npm run e2e -- unit            # 화면 없이 순수 함수만 (몇 초)
 npm run e2e -- --no-build      # 빌드 확인 건너뛰기
@@ -38,6 +38,8 @@ npm run e2e -- --no-build      # 빌드 확인 건너뛰기
 | `12-folder-sync` | 드라이브 폴더 동기화(학교↔집, 삭제 전달, 손상 파일 보호, 허용 필요 상태) |
 | `13-self-score-speech` | 분석 중 자기 채점 → AI 비교, 말하기 지표·발화 검색, 인쇄 PDF |
 | `14-problems` | 문제 보관함(저장·불러오기·첨부 복원·같은 문제 연결·지난 기록 묶기·폴더 동기화) |
+| `15-recovery` | AI 분석 중 창 닫기 → 서버가 끝까지 분석 → 다시 열면 기록에 저장, 취소 시 서버도 멈춤, 끝나지 않은 작업 안내 |
+| `16-practice` | 구간 다시 연습(장면 → 연습 화면, 파일·카메라로 다시 찍기, 판정, 기록에 누적, 리포트 표시) |
 
 ## 점검 추가하기
 

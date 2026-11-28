@@ -15,6 +15,8 @@ import type { SelfScore } from "@/lib/selfScore";
 import type { TimeLimits } from "@/lib/timeLimits";
 
 export function newRecord(input: {
+  /** 정해진 번호가 있으면 사용 (분석 작업 번호) */
+  id?: string;
   mode: EvalMode;
   title: string;
   promptText: string;
@@ -26,13 +28,14 @@ export function newRecord(input: {
   customInstructions?: string;
   problemId?: string;
 }): HistoryRecord {
+  const { id, ...rest } = input;
   return {
-    id: crypto.randomUUID(),
+    id: id ?? crypto.randomUUID(),
     version: 1,
     createdAt: new Date().toISOString(),
     hasVideo: false,
     source: "local",
-    ...input,
+    ...rest,
   };
 }
 

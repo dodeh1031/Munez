@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { PreprocessResult } from "@/lib/ffmpeg/preprocess";
 import type { AttachmentKind } from "@/lib/attachments";
+import type { PracticeTarget } from "@/lib/practice/types";
 import type { AnalysisMeta, GeminiClientConfig, GeminiErrorCode, UploadedFileInfo } from "@/lib/gemini/events";
 import type { HistoryRecord } from "@/lib/history/types";
 import type { AnalysisReport, EvalMode } from "@/lib/schema/report";
@@ -74,6 +75,17 @@ export interface ViewingRecord {
   originalName: string | null;
 }
 
+/** 구간 다시 연습할 장면과 그 출처 */
+export interface PracticeSession {
+  target: PracticeTarget;
+  mode: EvalMode;
+  /** 결과를 남길 분석 기록 (없으면 저장하지 않음) */
+  recordId: string | null;
+  promptText: string;
+  /** 원래 장면을 보여 줄 영상 (없으면 null) */
+  videoUrl: string | null;
+}
+
 export type HistorySaveState =
   | { status: "saving" }
   | { status: "saved"; id: string; withoutVideo: boolean }
@@ -131,6 +143,8 @@ interface SessionState {
   requestsLoaded: boolean;
   /** 보관함에서 불러오거나 보관한 문제 (분석 기록에 연결됨). 다른 모드로 바꾸면 연결이 끊김 */
   activeProblem: { id: string; mode: EvalMode } | null;
+  /** 구간 다시 연습: 리포트에서 고른 장면 */
+  practice: PracticeSession | null;
 
   pipeline: PipelineState;
   processed: ProcessedMedia | null;
@@ -149,6 +163,7 @@ interface SessionState {
   /** 첨부를 통째로 바꿈 (보관함 문제 불러오기) */
   setPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
   setActiveProblem: (problem: { id: string; mode: EvalMode } | null) => void;
+  setPractice: (practice: PracticeSession | null) => void;
   removePromptFile: (id: string) => void;
   setTimeLimits: (patch: Partial<TimeLimits>, options?: { loaded?: boolean }) => void;
   setModelChoice: (model: string | null) => void;
@@ -187,6 +202,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   requests: { demo: "", interview: "" },
   requestsLoaded: false,
   activeProblem: null,
+  practice: null,
 
   pipeline: IDLE_PIPELINE,
   processed: null,
@@ -200,6 +216,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 
   setMode: (mode) => set((s) => ({ mode, activeProblem: s.activeProblem && s.activeProblem.mode !== mode ? null : s.activeProblem })),
   setActiveProblem: (activeProblem) => set({ activeProblem }),
+  setPractice: (practice) => set({ practice }),
   setPromptText: (promptText) => set({ promptText }),
   setModelChoice: (modelChoice) => set({ modelChoice }),
   setServerConfig: (serverConfig) => set({ serverConfig }),

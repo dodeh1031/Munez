@@ -1,6 +1,8 @@
 import { ArrowDown, LifeBuoy, Quote, Users, WandSparkles } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { PracticeButton } from "@/components/report/PracticeButton";
 import { TimestampButton } from "@/components/report/TimestampButton";
+import { alternativeTarget } from "@/lib/practice/session";
 import { MODE_META } from "@/lib/constants";
 import type { Alternative, EvalMode } from "@/lib/schema/report";
 
@@ -82,6 +84,7 @@ export function AlternativeList({ alternatives, mode }: { alternatives: Alternat
                 </span>
               </p>
             )}
+            <PracticeButton target={alternativeTarget(alt, mode)} />
           </li>
         ))}
       </ul>

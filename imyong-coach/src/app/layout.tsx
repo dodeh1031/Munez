@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { RecoveryWatcher } from "@/components/layout/RecoveryWatcher";
 import { UnloadGuard } from "@/components/layout/UnloadGuard";
 import "./globals.css";
 
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <AppHeader />
         <UnloadGuard />
+        <RecoveryWatcher />
         <main className="flex-1">{children}</main>
       </body>
     </html>

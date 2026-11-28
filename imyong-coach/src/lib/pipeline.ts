@@ -1,4 +1,5 @@
 import { buildErrorInfo, currentEnvironment } from "@/lib/errorReport";
+import { HEARTBEAT_MS, clearPending, jobAction, savePending, touchPending } from "@/lib/recovery";
 import { buildPreviousFeedback } from "@/lib/followUp";
 import { preprocessVideo } from "@/lib/ffmpeg/preprocess";
 import { GeminiClientError, analyzeWithGemini, uploadToGemini } from "@/lib/gemini/api";
@@ -105,6 +106,9 @@ async function run(video: SelectedVideo, ac: AbortController) {
     finishedAt: null,
   });
 
+  // AI 분석 단계의 작업 번호: 창이 닫혀도 서버가 끝까지 분석하고, 다음에 열면 이 번호로 결과를 받아 기록에 저장
+  let jobId: string | null = null;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
   try {
     // 비교할 지난 기록의 피드백 (기록이 지워졌거나 모드가 다르면 비교하지 않음)
     const previous = await loadPreviousFeedback(compareWith, mode);
@@ -115,20 +119,34 @@ async function run(video: SelectedVideo, ac: AbortController) {
 
     // ② 업로드 → ③ 분석 (업로드 파일이 만료됐다고 하면 한 번 새로 올려 재시도)
     let uploaded = await ensureUploaded(media, signal, false);
+    const durationSec = video.durationSec ?? media.durationSec;
+    jobId = crypto.randomUUID();
+    const job = jobId;
+    savePending({
+      jobId: job,
+      startedAt: new Date().toISOString(),
+      heartbeat: Date.now(),
+      record: { mode, title: video.file.name, promptText, durationSec, timeLimits, customInstructions: requests || undefined, problemId },
+    });
+    heartbeat = setInterval(() => touchPending(job), HEARTBEAT_MS);
     let result;
     try {
-      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec, jobId: job }, signal);
     } catch (err) {
       if (!(err instanceof GeminiClientError && err.code === "FILE_EXPIRED")) throw err;
       uploaded = await ensureUploaded(media, signal, true);
-      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec, jobId: job }, signal);
     }
+    clearInterval(heartbeat);
+    clearPending(job);
+    void jobAction(job, "forget");
     if (signal.aborted) return;
 
     const input: AnalyzedInput = { mode, promptText, files, processedFile: media.file, timeLimits, model, compareWith, requests };
     useSessionStore.getState().setAnalysis({ ...result, input });
     set({ status: "complete", step: null, progress: 1, detail: null, finishedAt: Date.now() });
     void saveToHistory({
+      id: jobId ?? undefined,
       mode,
       title: video.file.name,
       promptText,
@@ -141,6 +159,12 @@ async function run(video: SelectedVideo, ac: AbortController) {
       video: media.file,
     });
   } catch (err) {
+    if (heartbeat) clearInterval(heartbeat);
+    if (jobId) {
+      clearPending(jobId);
+      // 사용자가 취소했거나 영상을 바꿨으면 서버 분석도 멈춤 (오류로 끝났으면 보관된 결과만 정리)
+      void jobAction(jobId, signal.aborted ? "cancel" : "forget");
+    }
     const current = useSessionStore.getState();
     // 영상이 바뀌어 취소된 경우엔 setVideo가 이미 상태를 초기화함
     if (current.video?.file !== video.file) return;
@@ -258,6 +282,7 @@ async function analyze(
     previous: PreviousFeedback | null;
     requests: string;
     durationSec: number | null;
+    jobId: string;
   },
   signal: AbortSignal,
 ) {
@@ -271,6 +296,7 @@ async function analyze(
       model: input.model,
       previous: input.previous,
       customInstructions: input.requests,
+      jobId: input.jobId,
       file: { uri: uploaded.uri, mimeType: uploaded.mimeType },
     },
     input.files,
@@ -288,6 +314,8 @@ async function analyze(
 
 /** 분석 결과를 브라우저 기록(IndexedDB)에 저장. 영상까지 저장이 안 되면(용량 부족 등) 리포트만이라도 저장 */
 async function saveToHistory(input: {
+  /** 기록 번호 = 분석 작업 번호 (창이 닫혀 복구로 저장될 때와 겹치지 않도록) */
+  id?: string;
   mode: AnalyzedInput["mode"];
   title: string;
   promptText: string;

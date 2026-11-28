@@ -133,4 +133,16 @@ export default async function run(t) {
   t.ok(!pf.differsFromProblem(base, same), "same input (other-mode time ignored, trailing space) → unchanged");
   t.ok(pf.differsFromProblem(base, { ...same, timeLimits: { ...same.timeLimits, lessonMin: 20 } }) && pf.differsFromProblem(base, { ...same, files: [] }), "time or attachment change → changed");
   t.ok(pf.defaultProblemTitle("\n  첫 줄 제목  \n둘째 줄", [], "demo") === "첫 줄 제목" && pf.defaultProblemTitle("", [{ name: "기출 2024.pdf" }], "demo") === "기출 2024", "default title from first line or file name");
+
+  t.step("7. 구간 다시 연습: 장면 → 대상 · 지시문");
+  const ps = await importApp("src/lib/practice/session.ts");
+  const pp = await importApp("src/lib/practice/prompt.ts");
+  const seg = demo.segments.find((x) => x.sentiment === "critical");
+  const target = ps.segmentTarget(seg, getRubric("demo"));
+  t.ok(target.key === `seg:${seg.start}-${seg.end}` && target.suggestion === seg.suggestion && (!seg.criterion || target.criterionLabel), "segment → target with criterion label");
+  const alt = ps.alternativeTarget(demo.alternatives[0], "demo");
+  t.ok(alt.label.startsWith("대체 발문") && alt.original === demo.alternatives[0].original, "alternative → target");
+  const user = pp.buildPracticeUser({ mode: "demo", model: null, promptText: "", target, file: { uri: "x", mimeType: "video/mp4" }, durationSec: 75, customInstructions: "" });
+  t.ok(user.includes("[지난 피드백]") && user.includes("길이 01:15") && user.includes("(입력 없음)"), "practice prompt has feedback, clip length, empty problem note");
+  t.ok(pp.buildPracticeSystem("demo").includes("혼자 하는 시연") && pp.buildPracticeSystem("interview").includes("핵심 → 근거 → 실천"), "mode-specific practice rules");
 }

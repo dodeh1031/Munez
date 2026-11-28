@@ -3,7 +3,8 @@
 /** 입력 화면에서 영상 파일 고르기 */
 export async function selectVideo(page, file) {
   await page.setInputFiles('input[type=file][accept^="video"]', file);
-  await page.waitForSelector(`text=${file.split("/").pop()}`);
+  // 같은 이름이 '지난 연습과 비교' 목록(숨은 option)에도 있을 수 있어 보이는 것만
+  await page.locator(`text=${file.split("/").pop()} >> visible=true`).first().waitFor();
 }
 
 /** 'AI 분석 시작' → 리포트 화면에서 완료까지 기다리기 */

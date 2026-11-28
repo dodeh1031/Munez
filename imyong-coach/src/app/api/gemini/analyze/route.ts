@@ -16,6 +16,7 @@ import {
   toGeminiError,
   transientRetryDelay,
 } from "@/lib/gemini/server/errors";
+import { recordJobEvent, startJob } from "@/lib/gemini/server/jobs";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson, toReport } from "@/lib/gemini/server/normalize";
 import { buildSystemInstruction, buildUserPrompt } from "@/lib/gemini/server/prompt";
@@ -63,8 +64,16 @@ export async function POST(request: Request) {
 
   // 화면에서 고른 모델 (허용 목록에 없으면 기본 모델)
   const model = resolveModel(config, payload?.model);
+  // 작업 번호가 있으면 창이 닫혀(연결이 끊겨)도 분석을 계속하고 결과를 보관. 사용자가 '취소'할 때만 멈춤
+  const jobId = payload?.jobId ?? null;
+  const jobSignal = jobId ? startJob(jobId) : null;
 
-  return ndjsonResponse<AnalyzeEvent>(request, async (send, signal) => {
+  return ndjsonResponse<AnalyzeEvent>(request, async (sendToClient, clientSignal) => {
+    const signal = jobSignal ?? clientSignal;
+    const send = (event: AnalyzeEvent) => {
+      sendToClient(event);
+      if (jobId) recordJobEvent(jobId, event);
+    };
     const started = Date.now();
     try {
       if (!payload) throw new GeminiError("BAD_REQUEST", badRequest);

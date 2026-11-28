@@ -19,6 +19,7 @@ export const MODES = [
   "leaky-400", // 오류 문구에 키·토큰이 섞여 옴 (가림 확인용)
   "media-reject-once",
   "schema-reject-once",
+  "slow", // 응답을 천천히 (약 20초) — 분석 중 창 닫기 테스트용
 ];
 
 async function loadSamples() {
@@ -97,6 +98,33 @@ export async function startFakeGemini(port) {
       });
     }
 
+    // 구간 다시 연습 확인 (스트리밍 아님): 첫 번째는 '일부 개선', 그다음부터 '개선됨'
+    const g = url.pathname.match(/^\/v1(?:beta)?\/models\/([^:]+):generateContent$/);
+    if (req.method === "POST" && g) {
+      const payload = JSON.parse(body.toString("utf8"));
+      const userText = (payload.contents || []).flatMap((c) => c.parts || []).map((p) => p.text || "").join("\n");
+      generateLog.push({ model: g[1], mode, kind: "practice", payload, userText });
+      if (mode === "bad-key") return error(res, 400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.");
+      const n = generateLog.filter((x) => x.kind === "practice").length;
+      const result = {
+        transcript: [
+          { at: "0:02", text: "자, 친구를 만나면 어떻게 인사할까요?" },
+          { at: "00:06", text: "(잠시 기다림) 손을 흔들어도 좋아요." },
+        ],
+        verdict: n === 1 ? "partly" : "improved",
+        score: userText.includes("[관련 기준] 없음") ? null : n === 1 ? 3 : 4,
+        good: ["발문 뒤 3초 정도 기다렸어요.", "AAC 선택지를 함께 보여 줬어요."],
+        remaining: n === 1 ? ["반응을 칭찬하는 말이 짧아요."] : [],
+        nextTry: "학생 A가 반응하면 '손을 흔들어 인사했구나!'처럼 행동을 짚어 칭찬해 보세요.",
+        summary: n === 1 ? "기다림은 좋아졌지만 칭찬이 아직 짧아요." : "지적한 기다림과 칭찬이 모두 좋아졌어요.",
+      };
+      return json(res, 200, {
+        candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(result) }] }, finishReason: "STOP", index: 0 }],
+        usageMetadata: { promptTokenCount: 9000, candidatesTokenCount: 400, totalTokenCount: 9400 },
+        modelVersion: g[1],
+      });
+    }
+
     const m = url.pathname.match(/^\/v1(?:beta)?\/models\/([^:]+):streamGenerateContent$/);
     if (req.method === "POST" && m) {
       const model = m[1];
@@ -165,7 +193,7 @@ export async function startFakeGemini(port) {
           modelVersion: model,
         };
         res.write(`data: ${JSON.stringify(chunk)}\r\n\r\n`);
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, mode === "slow" ? 3500 : 250));
       }
       return res.end();
     }

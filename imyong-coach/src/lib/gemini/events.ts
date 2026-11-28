@@ -97,6 +97,12 @@ export const analyzePayloadSchema = z.object({
   customInstructions: z.string().max(1000).optional().catch(""),
   /** 비교할 지난 연습 피드백 (없으면 null). 형식이 틀리면 비교 없이 분석 */
   previous: previousFeedbackSchema.nullable().optional().catch(null),
+  /** 작업 번호 (있으면 창이 닫혀도 서버가 분석을 끝까지 하고 결과를 보관 — 다음에 열 때 복구) */
+  jobId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+    .optional()
+    .catch(undefined),
 });
 export type AnalyzePayload = z.infer<typeof analyzePayloadSchema>;
 

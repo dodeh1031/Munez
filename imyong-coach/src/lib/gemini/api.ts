@@ -1,3 +1,4 @@
+import type { PracticeEvent, PracticeMeta, PracticePayload, PracticeResult } from "@/lib/practice/types";
 import type {
   AnalysisMeta,
   AnalyzeEvent,
@@ -97,4 +98,28 @@ export async function analyzeWithGemini(
   });
   if (!result) throw new GeminiClientError("BAD_RESPONSE", "분석 결과를 받지 못했습니다. 다시 시도해 주세요.");
   return result;
+}
+
+/** 구간 다시 연습: 업로드한 연습 영상으로 그 장면의 지난 피드백이 고쳐졌는지 확인 */
+export async function practiceWithGemini(
+  payload: PracticePayload,
+  opts: { signal: AbortSignal; onStatus: (message: string) => void },
+): Promise<{ result: PracticeResult; meta: PracticeMeta }> {
+  const res = await fetch("/api/gemini/practice", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: opts.signal,
+  });
+  if (!res.ok && !res.headers.get("content-type")?.includes("ndjson")) {
+    throw new GeminiClientError("UNKNOWN", `로컬 서버 오류 (HTTP ${res.status}). 프로그램 검은 창(터미널)에 나온 오류를 확인하세요.`, `HTTP ${res.status}`);
+  }
+  let out: { result: PracticeResult; meta: PracticeMeta } | null = null;
+  await readNdjson<PracticeEvent>(res, (e) => {
+    if (e.type === "status") opts.onStatus(e.message);
+    else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
+    else out = { result: e.result, meta: e.meta };
+  });
+  if (!out) throw new GeminiClientError("BAD_RESPONSE", "확인 결과를 받지 못했습니다. 다시 시도해 주세요.");
+  return out;
 }

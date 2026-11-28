@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnalysisMeta } from "@/lib/gemini/events";
+import { practiceAttemptSchema, type PracticeAttempt } from "@/lib/practice/types";
 import { selfScoreSchema, type SelfScore } from "@/lib/selfScore";
 import { timeLimitsSchema, type TimeLimits } from "@/lib/timeLimits";
 import {
@@ -37,6 +38,8 @@ export interface HistoryRecord {
   customInstructions?: string;
   /** 문제 보관함의 문제 id (보관함 문제로 연습했을 때) */
   problemId?: string;
+  /** 이 분석의 장면을 다시 연습한 결과 (구간 다시 연습) */
+  practice?: PracticeAttempt[];
   /** 분석용 압축 영상이 이 브라우저에 저장되어 있는지 */
   hasVideo: boolean;
   source: "local" | "imported";
@@ -61,6 +64,7 @@ export const historyRecordSchema = z
     selfScore: selfScoreSchema.nullable().optional().catch(null),
     customInstructions: z.string().max(2000).optional().catch(undefined),
     problemId: z.string().min(1).max(100).optional().catch(undefined),
+    practice: z.array(practiceAttemptSchema).max(500).optional().catch(undefined),
   })
   .refine((r) => r.report.mode === r.mode, { message: "mode와 report.mode가 다릅니다" });
 
