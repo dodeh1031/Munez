@@ -2,9 +2,10 @@
 // 실제 Gemini 점검 (비용 발생! 기본 Hydrogen, 4~5번 호출 ≈ 1달러 미만)
 //   node e2e/real-smoke.mjs --yes [--assets <폴더>] [--model gemini-4-hydrogen]
 // <폴더>에 demo.mp4(수업실연) · practice.mp4(다시 연습) · interview.mp4(심층면접)가 있으면 사용하고,
-// 없으면 e2e/.assets/test-40s.mp4로 대신합니다. 사람이 나오는 영상은 쓰지 마세요.
+// 없으면 e2e/.assets/real/ 에 합성 음성(espeak-ng) + 슬라이드로 만들어 씁니다(사람이 나오지 않음).
+// espeak-ng가 없으면 e2e/.assets/test-40s.mp4(색 막대 + 삐 소리)로 대신합니다. 사람이 나오는 영상은 쓰지 마세요.
 // API 키: 환경 변수 GEMINI_API_KEY, 또는 클라우드 환경의 네트워크 비밀값(x-goog-api-key)으로 프록시가 넣어 줌.
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -45,9 +46,64 @@ async function step(name, fn) {
   }
 }
 
+/** 한국어 합성 음성 + 슬라이드 영상 (수업실연은 일부러 닫힌 발문·기다림 없음·막연한 칭찬을 넣음) */
+const SCRIPTS = {
+  demo: {
+    title: "국어 · 인사말 수업 (수업실연)",
+    text: `안녕하세요 여러분. 오늘은 친구를 만났을 때 하는 인사말을 배워 볼 거예요. 알겠죠? 자, 오늘 공부할 내용 알겠죠? 좋아요.
+그럼 바로 시작할게요. 친구를 만나면 안녕 하고 인사해요. 따라 해 보세요. 안녕. 잘했어요. 잘했어요.
+이번에는 모둠 활동이에요. 짝꿍이랑 인사를 해 보세요. 빨리빨리 해 보세요. 다 했나요? 다 했죠? 잘했어요.
+민수야 자리에 앉아 볼까요? 자리에 앉아요.
+그럼 오늘 배운 것을 정리해 볼게요. 오늘은 인사말을 배웠어요. 알겠죠? 다음 시간에는 헤어질 때 하는 인사를 배울 거예요. 수고했어요.`,
+  },
+  practice: {
+    title: "다시 연습 · 도입 발문",
+    text: `여러분, 친구를 처음 만나면 어떤 말로 인사할 수 있을까요? (잠시 기다림)
+말로 해도 좋고, 그림 카드를 골라도 좋아요.
+학생 에이는 손을 흔들어 인사했구나. 웃으면서 손을 흔드니까 친구가 정말 반가워하겠어요.
+학생 비는 안녕 카드를 골랐네요. 카드를 친구에게 보여 주면서 인사해 볼까요?`,
+  },
+  interview: {
+    title: "심층면접 · 구상형 1번",
+    text: `네, 답변드리겠습니다. 저는 통합학급 담임교사와의 협력이 가장 중요하다고 생각합니다.
+첫째, 학기 초에 학생의 특성과 지원 방법을 공유하겠습니다. 둘째, 정기적으로 협의하여 수업 참여 방법을 함께 정하겠습니다.
+예를 들어 국어 시간에는 그림 카드를 활용할 수 있도록 미리 자료를 제공하겠습니다. 이상입니다.`,
+  },
+};
+const FONTS = ["/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"];
+
+function makeSpeechVideos() {
+  const dir = path.join(ROOT, "e2e", ".assets", "real");
+  const out = Object.fromEntries(Object.keys(SCRIPTS).map((k) => [k, path.join(dir, `${k}.mp4`)]));
+  if (Object.values(out).every((f) => fs.existsSync(f))) return out;
+  try {
+    execFileSync("espeak-ng", ["--version"], { stdio: "ignore" });
+  } catch {
+    log("· espeak-ng가 없어 색 막대 영상으로 대신합니다 (apt-get install -y espeak-ng 로 설치하면 한국어 음성 영상을 만듦)");
+    return null;
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  const font = FONTS.find((f) => fs.existsSync(f));
+  for (const [key, { title, text }] of Object.entries(SCRIPTS)) {
+    const txt = path.join(dir, `${key}.txt`);
+    const wav = path.join(dir, `${key}.wav`);
+    fs.writeFileSync(txt, text);
+    execFileSync("espeak-ng", ["-v", "ko", "-s", "150", "-p", "45", "-f", txt, "-w", wav]);
+    const draw = font ? `drawtext=fontfile=${font}:text='${title}':fontsize=54:fontcolor=0x1e293b:x=(w-text_w)/2:y=280` : "null";
+    execFileSync("ffmpeg", [
+      "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xf8fafc:s=1280x720:r=15", "-i", wav, "-vf", draw,
+      "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", out[key],
+    ]);
+  }
+  log(`· 한국어 음성 테스트 영상을 만들었어요: ${dir}`);
+  return out;
+}
+
 async function main() {
   const assets = await ensureAssets(chromium);
-  const pick = (name) => (assetDir && fs.existsSync(path.join(assetDir, name)) ? path.join(assetDir, name) : assets.video);
+  const speech = assetDir ? null : makeSpeechVideos();
+  const pick = (name) =>
+    assetDir && fs.existsSync(path.join(assetDir, name)) ? path.join(assetDir, name) : (speech?.[name.replace(".mp4", "")] ?? assets.video);
   const videos = { demo: pick("demo.mp4"), practice: pick("practice.mp4"), interview: pick("interview.mp4") };
 
   // 실사용 빌드가 최신인지 확인
