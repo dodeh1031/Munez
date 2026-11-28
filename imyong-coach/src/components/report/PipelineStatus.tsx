@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Check, CircleAlert, CircleCheck, Download, FileJson, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, ClipboardCopy, Download, FileJson, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { SaveRecordingButton } from "@/components/input/SaveRecordingButton";
+import { copyText } from "@/lib/errorReport";
 import { asciiFileBase, formatBytes, formatSeconds } from "@/lib/format";
 import { downloadHistoryFile, newRecord } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
@@ -69,6 +70,52 @@ function HistorySaveNote() {
         기록 보기 →
       </Link>
     </p>
+  );
+}
+
+/** 오류 상황을 한 번에 복사해 보낼 수 있게 (내용은 미리 볼 수 있음) */
+function ErrorInfoCopy({ info }: { info: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  async function handleCopy() {
+    const ok = await copyText(info);
+    setState(ok ? "copied" : "failed");
+    if (!ok) setOpen(true);
+    if (timer.current) clearTimeout(timer.current);
+    if (ok) timer.current = setTimeout(() => setState("idle"), 4000);
+  }
+
+  return (
+    <div className="mt-3 rounded-lg bg-white/80 px-3 py-2.5 text-xs text-slate-700 ring-1 ring-rose-100">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50"
+        >
+          {state === "copied" ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : <ClipboardCopy className="size-3.5" aria-hidden />}
+          {state === "copied" ? "복사했어요" : "오류 정보 복사"}
+        </button>
+        <span role="status" className="text-slate-500">
+          {state === "copied"
+            ? "도움을 요청할 때 메시지 창에 붙여 넣어(Ctrl+V) 보내 주세요."
+            : state === "failed"
+              ? "자동 복사가 안 돼요. 아래 내용을 마우스로 선택해 복사해 주세요."
+              : "문제가 계속되면 복사해서 보내 주세요. 문제 내용·파일 이름·API 키는 들어가지 않아요."}
+        </span>
+      </div>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2">
+        <summary className="cursor-pointer select-none text-slate-500">복사될 내용 보기</summary>
+        <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-[11px] leading-relaxed text-slate-700">
+          {info}
+        </pre>
+      </details>
+    </div>
   );
 }
 
@@ -138,6 +185,7 @@ export function PipelineStatus() {
             </ol>
           </div>
         )}
+        {isError && pipeline.errorInfo && <ErrorInfoCopy key={pipeline.errorInfo} info={pipeline.errorInfo} />}
       </div>
     );
   }

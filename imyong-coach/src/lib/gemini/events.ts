@@ -65,7 +65,13 @@ export interface AnalysisMeta {
   schemaFallback: boolean;
 }
 
-export type ErrorEvent = { type: "error"; code: GeminiErrorCode; message: string };
+export type ErrorEvent = {
+  type: "error";
+  code: GeminiErrorCode;
+  message: string;
+  /** 원래 오류 문구(HTTP 상태 등, 키는 가림) — 오류 정보 복사용 */
+  detail?: string;
+};
 /** progress: 0~1 (알 수 있을 때만) */
 export type StatusEvent = { type: "status"; message: string; progress?: number };
 

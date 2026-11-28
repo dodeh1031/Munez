@@ -2,14 +2,24 @@ import "server-only";
 import { ApiError } from "@google/genai";
 import type { GeminiErrorCode } from "@/lib/gemini/events";
 import { MODEL_OPTIONS, modelLabel } from "@/lib/models";
+import { redactSecrets } from "@/lib/redact";
 
 export class GeminiError extends Error {
   constructor(
     public code: GeminiErrorCode,
     message: string,
+    /** 원래 오류 문구(HTTP 상태 등) — '오류 정보 복사'용. 키·토큰은 가린 상태 */
+    public detail?: string,
   ) {
     super(message);
   }
+}
+
+/** SDK·네트워크 오류의 원래 내용 (안내 문구로 바꾸면서 사라지는 정보) */
+function technicalDetail(err: unknown, status: number | undefined, raw: string): string {
+  const name = err instanceof Error && err.name && err.name !== "Error" ? err.name : null;
+  const text = redactSecrets(raw).replace(/\s+/g, " ").trim().slice(0, 400);
+  return [status !== undefined && `HTTP ${status}`, name, text].filter(Boolean).join(" · ");
 }
 
 /**
@@ -20,6 +30,12 @@ export function toGeminiError(err: unknown, model: string, context: "upload" | "
   if (err instanceof GeminiError) return err;
   const raw = err instanceof Error ? err.message : String(err);
   const status = err instanceof ApiError ? err.status : undefined;
+  const e = classify(raw, status, model, context);
+  e.detail = technicalDetail(err, status, raw);
+  return e;
+}
+
+function classify(raw: string, status: number | undefined, model: string, context: "upload" | "analyze"): GeminiError {
   const text = raw.toLowerCase();
 
   if (text.includes("api key not valid") || text.includes("api_key_invalid") || status === 401) {
@@ -55,7 +71,7 @@ export function toGeminiError(err: unknown, model: string, context: "upload" | "
     );
   }
   if (context === "upload" && status !== undefined && status < 500 && status !== 403) {
-    return new GeminiError("UPLOAD_FAILED", `Gemini 업로드에 실패했습니다 (HTTP ${status}). ${raw.slice(0, 200)}`);
+    return new GeminiError("UPLOAD_FAILED", `Gemini 업로드에 실패했습니다 (HTTP ${status}). ${redactSecrets(raw).slice(0, 200)}`);
   }
   if (context === "analyze" && (status === 403 || status === 404) && (text.includes("file") || text.includes("permission"))) {
     return new GeminiError("FILE_EXPIRED", "업로드한 영상이 만료되었거나 접근할 수 없습니다. 다시 업로드합니다.");
@@ -67,12 +83,12 @@ export function toGeminiError(err: unknown, model: string, context: "upload" | "
     return new GeminiError("SERVER_BUSY", "Gemini 서버가 혼잡하거나 일시적인 오류가 발생했습니다. 잠시 후 다시 시도하세요.");
   }
   if (status === 400) {
-    return new GeminiError("BAD_REQUEST", `Gemini가 요청을 거부했습니다: ${raw.slice(0, 300)}`);
+    return new GeminiError("BAD_REQUEST", `Gemini가 요청을 거부했습니다: ${redactSecrets(raw).slice(0, 300)}`);
   }
   if (text.includes("fetch failed") || text.includes("enotfound") || text.includes("econnrefused") || text.includes("network")) {
     return new GeminiError("SERVER_BUSY", "Gemini 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.");
   }
-  return new GeminiError("UNKNOWN", raw.slice(0, 400) || "알 수 없는 오류가 발생했습니다.");
+  return new GeminiError("UNKNOWN", redactSecrets(raw).slice(0, 400) || "알 수 없는 오류가 발생했습니다.");
 }
 
 /** 무료 등급에서 쓸 수 없는 모델 (예: 'limit: 0' 한도, 결제 필요 안내) */

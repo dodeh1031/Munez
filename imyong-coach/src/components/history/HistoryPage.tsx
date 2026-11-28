@@ -5,13 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
-  ArrowDown,
-  ArrowUp,
   Download,
   FileJson,
   FolderOpen,
   History,
-  Minus,
   Trash2,
   Upload,
   Video,
@@ -19,6 +16,8 @@ import {
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
+import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
+import { Delta } from "@/components/history/Delta";
 import { FolderSyncCard } from "@/components/history/FolderSyncCard";
 import { ScoreTrendChart, Sparkline } from "@/components/history/ScoreTrendChart";
 import { StorageCard, useVideoSizes } from "@/components/history/StorageCard";
@@ -44,27 +43,6 @@ const useThisMonth = () => useSyncExternalStore(noopSubscribe, () => monthKeyOf(
 const useOrigin = () => useSyncExternalStore(noopSubscribe, () => window.location.origin, () => null);
 
 const recordCost = (r: HistoryRecord) => (r.meta && !r.meta.mock ? estimateCostUsd(r.meta.model, r.meta.usage) : null);
-
-function Delta({ value, digits = 0, unit = "" }: { value: number; digits?: number; unit?: string }) {
-  const rounded = Number(value.toFixed(digits));
-  if (rounded === 0) {
-    return (
-      <span className="inline-flex items-center gap-0.5 text-slate-500">
-        <Minus className="size-3" aria-hidden /> 변화 없음
-      </span>
-    );
-  }
-  const up = rounded > 0;
-  return (
-    <span className={clsx("inline-flex items-center gap-0.5 font-medium", up ? "text-emerald-700" : "text-rose-600")}>
-      {up ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />}
-      {up ? "+" : ""}
-      {rounded.toFixed(digits)}
-      {unit}
-      <span className="sr-only">{up ? " 상승" : " 하락"}</span>
-    </span>
-  );
-}
 
 export function HistoryPage() {
   const router = useRouter();
@@ -242,7 +220,8 @@ export function HistoryPage() {
               </Card>
             ) : (
               <>
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                {/* grid-cols-1(minmax 0): 창을 좁히면 그래프가 예전 너비에 걸려 페이지가 옆으로 밀리지 않게 */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <Card>
                     <CardHeader
                       title="종합 점수 변화"
@@ -320,6 +299,13 @@ export function HistoryPage() {
                     </table>
                   </Card>
                 </div>
+
+                <CriterionTrendCard
+                  rubric={rubric}
+                  records={list}
+                  rounds={rows.map((r) => r.round)}
+                  onOpen={(id) => void handleOpen(id)}
+                />
 
                 <Card>
                   <CardHeader title="기록 목록" description="최근 기록부터 · 열면 리포트와 타임스탬프 이동을 다시 볼 수 있어요" />

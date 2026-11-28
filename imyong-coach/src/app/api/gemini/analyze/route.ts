@@ -206,7 +206,7 @@ export async function POST(request: Request) {
       if (signal.aborted) return;
       const e = toGeminiError(err, model, "analyze");
       console.error("[api/gemini/analyze]", e.code, err);
-      send({ type: "error", code: e.code, message: e.message });
+      send({ type: "error", code: e.code, message: e.message, detail: e.detail });
     }
   });
 }

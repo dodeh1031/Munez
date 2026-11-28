@@ -14,6 +14,8 @@ export class GeminiClientError extends Error {
   constructor(
     public code: GeminiErrorCode,
     message: string,
+    /** 서버가 알려 준 원래 오류 문구 (오류 정보 복사용) */
+    public detail?: string,
   ) {
     super(message);
   }
@@ -47,7 +49,11 @@ async function readNdjson<E>(response: Response, onEvent: (e: E) => void): Promi
 async function post(url: string, body: FormData, signal: AbortSignal): Promise<Response> {
   const res = await fetch(url, { method: "POST", body, signal });
   if (!res.ok && !res.headers.get("content-type")?.includes("ndjson")) {
-    throw new GeminiClientError("UNKNOWN", `로컬 서버 오류 (HTTP ${res.status}). 개발 서버 터미널의 로그를 확인하세요.`);
+    throw new GeminiClientError(
+      "UNKNOWN",
+      `로컬 서버 오류 (HTTP ${res.status}). 프로그램 검은 창(터미널)에 나온 오류를 확인하세요.`,
+      `HTTP ${res.status} ${res.statusText}`.trim(),
+    );
   }
   return res;
 }
@@ -62,7 +68,7 @@ export async function uploadToGemini(
   let result: UploadedFileInfo | null = null;
   await readNdjson<UploadEvent>(res, (e) => {
     if (e.type === "status") opts.onStatus(e.message, e.progress);
-    else if (e.type === "error") throw new GeminiClientError(e.code, e.message);
+    else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
     else result = e.file;
   });
   if (!result) throw new GeminiClientError("UPLOAD_FAILED", "업로드 결과를 받지 못했습니다.");
@@ -86,7 +92,7 @@ export async function analyzeWithGemini(
   await readNdjson<AnalyzeEvent>(res, (e) => {
     if (e.type === "status") opts.onStatus(e.message);
     else if (e.type === "progress") opts.onProgress(e.chars);
-    else if (e.type === "error") throw new GeminiClientError(e.code, e.message);
+    else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
     else result = { report: e.report, meta: e.meta };
   });
   if (!result) throw new GeminiClientError("BAD_RESPONSE", "분석 결과를 받지 못했습니다. 다시 시도해 주세요.");

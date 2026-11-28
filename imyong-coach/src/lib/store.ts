@@ -90,6 +90,8 @@ export interface PipelineState {
   detail: string | null;
   error: string | null;
   errorCode: GeminiErrorCode | null;
+  /** '오류 정보 복사'로 보낼 내용 (오류가 난 순간의 상황) */
+  errorInfo: string | null;
   startedAt: number | null;
   finishedAt: number | null;
 }
@@ -101,6 +103,7 @@ const IDLE_PIPELINE: PipelineState = {
   detail: null,
   error: null,
   errorCode: null,
+  errorInfo: null,
   startedAt: null,
   finishedAt: null,
 };

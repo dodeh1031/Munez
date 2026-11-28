@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       if (signal.aborted) return;
       const e = toGeminiError(err, config.model, "upload");
       console.error("[api/gemini/upload]", e.code, err);
-      send({ type: "error", code: e.code === "UNKNOWN" ? "UPLOAD_FAILED" : e.code, message: e.message });
+      send({ type: "error", code: e.code === "UNKNOWN" ? "UPLOAD_FAILED" : e.code, message: e.message, detail: e.detail });
     }
   });
 }

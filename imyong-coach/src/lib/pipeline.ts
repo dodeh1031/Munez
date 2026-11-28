@@ -1,3 +1,4 @@
+import { buildErrorInfo, currentEnvironment } from "@/lib/errorReport";
 import { buildPreviousFeedback } from "@/lib/followUp";
 import { preprocessVideo } from "@/lib/ffmpeg/preprocess";
 import { GeminiClientError, analyzeWithGemini, uploadToGemini } from "@/lib/gemini/api";
@@ -98,6 +99,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
     detail: "준비 중",
     error: null,
     errorCode: null,
+    errorInfo: null,
     startedAt: Date.now(),
     finishedAt: null,
   });
@@ -147,12 +149,59 @@ async function run(video: SelectedVideo, ac: AbortController) {
     const code: GeminiErrorCode = err instanceof GeminiClientError ? err.code : "UNKNOWN";
     // 키·한도 같은 예상된 오류는 화면에 안내하므로 경고로만, 예상 밖 오류는 에러로 기록
     (code === "UNKNOWN" ? console.error : console.warn)("[pipeline]", err);
-    set({
-      status: "error",
-      error: err instanceof Error ? err.message : String(err),
-      errorCode: code,
-      finishedAt: Date.now(),
-    });
+    const message = err instanceof Error ? err.message : String(err);
+    const finishedAt = Date.now();
+    const p = current.pipeline;
+    const processed = current.processed?.sourceFile === video.file ? current.processed : null;
+    let errorInfo: string | null = null;
+    try {
+      errorInfo = buildErrorInfo(
+        {
+          at: new Date(finishedAt),
+          code,
+          message,
+          detail:
+            err instanceof GeminiClientError
+              ? err.detail
+              : err instanceof Error && err.name && err.name !== "Error"
+                ? err.name
+                : null,
+          step: p.step,
+          progress: p.progress,
+          lastStatus: p.detail,
+          elapsedSec: p.startedAt ? (finishedAt - p.startedAt) / 1000 : null,
+          mode,
+          model: model ?? current.serverConfig?.defaultModel ?? null,
+          video: {
+            durationSec: video.durationSec,
+            size: video.file.size,
+            type: video.file.type,
+            source: video.source,
+            width: video.width,
+            height: video.height,
+          },
+          processed: processed && {
+            size: processed.file.size,
+            originalSize: processed.originalSize,
+            method: processed.method,
+            width: processed.width,
+            height: processed.height,
+            hasAudio: processed.hasAudio,
+          },
+          attachments: {
+            images: snapshot.promptFiles.filter((f) => f.kind === "image").length,
+            pdfs: snapshot.promptFiles.filter((f) => f.kind === "pdf").length,
+          },
+          hasTimeLimits: hasLimits(timeLimits),
+          compare: compareWith !== null,
+          hasRequests: requests.length > 0,
+        },
+        currentEnvironment(),
+      );
+    } catch (infoErr) {
+      console.warn("[pipeline] 오류 정보를 만들지 못했습니다", infoErr);
+    }
+    set({ status: "error", error: message, errorCode: code, errorInfo, finishedAt });
   }
 }
 
