@@ -81,6 +81,7 @@ export async function POST(request: Request) {
           durationSec: payload.durationSec,
           timeLimits: payload.timeLimits,
           previous,
+          requests: payload.customInstructions ?? "",
         }),
       });
 

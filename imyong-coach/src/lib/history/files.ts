@@ -23,6 +23,7 @@ export function newRecord(input: {
   report: AnalysisReport;
   meta: AnalysisMeta | null;
   selfScore?: SelfScore | null;
+  customInstructions?: string;
 }): HistoryRecord {
   return {
     id: crypto.randomUUID(),

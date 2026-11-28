@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { FileText, Timer } from "lucide-react";
+import { FileText, MessageSquarePlus, Timer } from "lucide-react";
 import { MODE_META } from "@/lib/constants";
 import type { EvalMode } from "@/lib/schema/report";
 import type { SelectedImage } from "@/lib/store";
@@ -12,14 +12,17 @@ export function PromptSummary({
   text,
   image,
   timeLimits,
+  requests,
 }: {
   mode: EvalMode;
   text: string;
   image: SelectedImage | null;
   timeLimits?: TimeLimits | null;
+  /** AI에게 덧붙인 요청 사항 */
+  requests?: string;
 }) {
   const showTime = hasLimits(timeLimits);
-  const empty = !text.trim() && !image && !showTime;
+  const empty = !text.trim() && !image && !showTime && !requests?.trim();
   const timeParts = timeLimits
     ? [
         timeLimits.lessonMin ? `실연 ${koreanDuration(timeLimits.lessonMin * 60)}` : null,
@@ -56,6 +59,14 @@ export function PromptSummary({
             {image && (
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100">
                 <Image src={image.url} alt="첨부한 문제지" fill unoptimized className="object-contain" />
+              </div>
+            )}
+            {requests?.trim() && (
+              <div className="rounded-lg bg-indigo-50/60 px-3 py-2 text-xs text-slate-700">
+                <p className="mb-0.5 flex items-center gap-1 font-medium text-indigo-700">
+                  <MessageSquarePlus className="size-3.5" aria-hidden /> AI에게 요청한 점
+                </p>
+                <p className="whitespace-pre-wrap">{requests}</p>
               </div>
             )}
           </>

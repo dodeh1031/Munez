@@ -87,6 +87,8 @@ export const analyzePayloadSchema = z.object({
   /** 화면에서 고른 모델 (null이면 서버 기본값) */
   model: z.string().max(100).nullable().catch(null),
   file: z.object({ uri: z.string().min(1), mimeType: z.string().min(1) }),
+  /** 선생님이 덧붙인 요청 사항 (없으면 빈 문자열) */
+  customInstructions: z.string().max(1000).optional().catch(""),
   /** 비교할 지난 연습 피드백 (없으면 null). 형식이 틀리면 비교 없이 분석 */
   previous: previousFeedbackSchema.nullable().optional().catch(null),
 });

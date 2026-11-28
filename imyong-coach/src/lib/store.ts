@@ -55,6 +55,8 @@ export interface AnalyzedInput {
   model: string | null;
   /** 피드백 반영 여부를 비교한 지난 기록 id (없으면 null) */
   compareWith: string | null;
+  /** 이번 분석에 붙인 선생님 요청 사항 */
+  requests: string;
 }
 
 /** 기록 화면에서 연 저장된 분석 (현재 세션과 별개로 리포트 화면에 표시) */
@@ -116,6 +118,9 @@ interface SessionState {
   compareWith: string | null;
   /** 사용자가 직접 골랐는지 (아니면 같은 문제 기록을 자동 제안) */
   compareTouched: boolean;
+  /** AI에게 추가로 요청할 점 (모드별) */
+  requests: Record<EvalMode, string>;
+  requestsLoaded: boolean;
 
   pipeline: PipelineState;
   processed: ProcessedMedia | null;
@@ -135,6 +140,8 @@ interface SessionState {
   setModelChoice: (model: string | null) => void;
   setServerConfig: (config: GeminiClientConfig) => void;
   setCompareWith: (id: string | null, touched: boolean) => void;
+  setRequest: (mode: EvalMode, text: string) => void;
+  loadRequests: (all: Record<EvalMode, string>) => void;
   setVideo: (video: Omit<SelectedVideo, "url"> | null) => void;
   setVideoSaved: (saved: boolean) => void;
   setPipeline: (patch: Partial<PipelineState>) => void;
@@ -163,6 +170,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   serverConfig: null,
   compareWith: null,
   compareTouched: false,
+  requests: { demo: "", interview: "" },
+  requestsLoaded: false,
 
   pipeline: IDLE_PIPELINE,
   processed: null,
@@ -179,6 +188,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   setModelChoice: (modelChoice) => set({ modelChoice }),
   setServerConfig: (serverConfig) => set({ serverConfig }),
   setCompareWith: (compareWith, compareTouched) => set({ compareWith, compareTouched }),
+  setRequest: (mode, text) => set((s) => ({ requests: { ...s.requests, [mode]: text } })),
+  loadRequests: (requests) => set({ requests, requestsLoaded: true }),
   setTimeLimits: (patch, options) =>
     set((s) => ({ timeLimits: { ...s.timeLimits, ...patch }, timeLimitsLoaded: options?.loaded ?? s.timeLimitsLoaded })),
 

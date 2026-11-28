@@ -71,6 +71,7 @@ function SessionDashboard() {
   const processed = useSessionStore((s) => s.processed);
   const analyzedInput = useSessionStore((s) => s.analyzedInput);
   const currentLimits = useSessionStore((s) => s.timeLimits);
+  const currentRequests = useSessionStore((s) => s.requests[s.mode]);
   const historyCount = useHistoryStore((s) => s.records.length);
   const selfScore = useSessionStore((s) => s.selfScore);
   const finishedAt = useSessionStore((s) => s.pipeline.finishedAt);
@@ -130,7 +131,15 @@ function SessionDashboard() {
       tabsKey={report.mode}
       media={media}
       banner={banner}
-      prompt={<PromptSummary mode={sessionMode} text={promptText} image={promptImage} timeLimits={timing.timeLimits} />}
+      prompt={
+        <PromptSummary
+          mode={sessionMode}
+          text={promptText}
+          image={promptImage}
+          timeLimits={timing.timeLimits}
+          requests={realReport ? analyzedInput?.requests : currentRequests}
+        />
+      }
       status={<PipelineStatus />}
       waiting={waiting}
       timing={timing}
@@ -224,7 +233,15 @@ function SavedRecordDashboard({ viewing }: { viewing: ViewingRecord }) {
       tabsKey={`${record.mode}-${record.id}`}
       media={media}
       banner={banner}
-      prompt={<PromptSummary mode={record.mode} text={record.promptText} image={null} timeLimits={record.timeLimits} />}
+      prompt={
+        <PromptSummary
+          mode={record.mode}
+          text={record.promptText}
+          image={null}
+          timeLimits={record.timeLimits}
+          requests={record.customInstructions}
+        />
+      }
       status={null}
       timing={{ durationSec: record.durationSec, timeLimits: record.timeLimits }}
       self={{ score: record.selfScore ?? null, canScore: true, aiAvailable: true }}

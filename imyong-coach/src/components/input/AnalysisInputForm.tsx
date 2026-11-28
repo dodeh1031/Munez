@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { CircleCheck, FileText, History, Sparkles, Timer, Video } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
+import { CustomRequestInput } from "@/components/input/CustomRequestInput";
 import { ModeToggle } from "@/components/input/ModeToggle";
 import { ModelPicker } from "@/components/input/ModelPicker";
 import { PromptInput } from "@/components/input/PromptInput";
@@ -34,7 +35,8 @@ export function AnalysisInputForm() {
       s.analyzedInput?.image === (s.promptImage?.file ?? null) &&
       sameLimits(s.analyzedInput?.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       s.analyzedInput?.model === s.modelChoice &&
-      s.analyzedInput?.compareWith === s.compareWith,
+      s.analyzedInput?.compareWith === s.compareWith &&
+      s.analyzedInput?.requests === s.requests[s.mode].trim(),
   );
 
   function handleStart() {
@@ -50,6 +52,9 @@ export function AnalysisInputForm() {
           <ModeToggle />
           <div className="border-t border-slate-100 pt-4">
             <ModelPicker />
+          </div>
+          <div className="border-t border-slate-100 pt-4">
+            <CustomRequestInput />
           </div>
         </div>
       </Card>

@@ -107,7 +107,7 @@ const alternativeResponseSchema = z.object({ ...alternativeBase, ...alternativeD
 export type Alternative = z.infer<typeof alternativeSchema>;
 export type AlternativeVariant = z.infer<typeof alternativeVariantSchema>;
 
-const summary = z.string().describe("총평 2~3문장");
+const summary = z.string().describe("총평 3~4문장: 가장 큰 강점 → 가장 시급한 보완 2가지 → 다음 연습 목표");
 
 /** 발화 기록: 수험생이 말한 내용을 시간순으로 그대로 받아 적은 것 (말하기 지표 계산의 바탕) */
 export const transcriptChunkSchema = z.object({

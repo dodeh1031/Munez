@@ -47,7 +47,8 @@ export function isSameAsLastAnalysis(): boolean {
       last.image === (s.promptImage?.file ?? null) &&
       sameLimits(last.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       last.model === s.modelChoice &&
-      last.compareWith === s.compareWith,
+      last.compareWith === s.compareWith &&
+      last.requests === s.requests[s.mode].trim(),
   );
 }
 
@@ -85,6 +86,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
   const timeLimits = limitsForMode(snapshot.timeLimits, mode);
   const model = snapshot.modelChoice;
   const compareWith = snapshot.compareWith;
+  const requests = snapshot.requests[mode].trim();
   // 저장된 기록을 보고 있었다면 닫고 이번 분석 진행 상황을 보여 줌
   snapshot.setViewing(null);
 
@@ -111,15 +113,15 @@ async function run(video: SelectedVideo, ac: AbortController) {
     let uploaded = await ensureUploaded(media, signal, false);
     let result;
     try {
-      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
     } catch (err) {
       if (!(err instanceof GeminiClientError && err.code === "FILE_EXPIRED")) throw err;
       uploaded = await ensureUploaded(media, signal, true);
-      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
     }
     if (signal.aborted) return;
 
-    const input: AnalyzedInput = { mode, promptText, image, processedFile: media.file, timeLimits, model, compareWith };
+    const input: AnalyzedInput = { mode, promptText, image, processedFile: media.file, timeLimits, model, compareWith, requests };
     useSessionStore.getState().setAnalysis({ ...result, input });
     set({ status: "complete", step: null, progress: 1, detail: null, finishedAt: Date.now() });
     void saveToHistory({
@@ -128,6 +130,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
       promptText,
       durationSec: video.durationSec ?? media.durationSec,
       timeLimits,
+      customInstructions: requests || undefined,
       report: result.report,
       meta: result.meta,
       video: media.file,
@@ -201,6 +204,7 @@ async function analyze(
     timeLimits: TimeLimits;
     model: string | null;
     previous: PreviousFeedback | null;
+    requests: string;
     durationSec: number | null;
   },
   signal: AbortSignal,
@@ -214,6 +218,7 @@ async function analyze(
       timeLimits: hasLimits(input.timeLimits) ? input.timeLimits : null,
       model: input.model,
       previous: input.previous,
+      customInstructions: input.requests,
       file: { uri: uploaded.uri, mimeType: uploaded.mimeType },
     },
     input.image,
@@ -236,6 +241,7 @@ async function saveToHistory(input: {
   promptText: string;
   durationSec: number | null;
   timeLimits: TimeLimits;
+  customInstructions?: string;
   report: AnalysisReport;
   meta: AnalysisMeta;
   video: File;

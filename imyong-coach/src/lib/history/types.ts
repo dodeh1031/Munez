@@ -33,6 +33,8 @@ export interface HistoryRecord {
   meta: AnalysisMeta | null;
   /** 자기 채점 (하지 않았으면 없음) */
   selfScore?: SelfScore | null;
+  /** 분석할 때 AI에게 덧붙인 선생님 요청 사항 (없으면 없음) */
+  customInstructions?: string;
   /** 분석용 압축 영상이 이 브라우저에 저장되어 있는지 */
   hasVideo: boolean;
   source: "local" | "imported";
@@ -55,6 +57,7 @@ export const historyRecordSchema = z
     report: reportSchema,
     meta: z.any().nullable().catch(null),
     selfScore: selfScoreSchema.nullable().optional().catch(null),
+    customInstructions: z.string().max(2000).optional().catch(undefined),
   })
   .refine((r) => r.report.mode === r.mode, { message: "mode와 report.mode가 다릅니다" });
 
