@@ -9,6 +9,7 @@ import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
 import { CustomRequestInput } from "@/components/input/CustomRequestInput";
 import { ModeToggle } from "@/components/input/ModeToggle";
 import { ModelPicker } from "@/components/input/ModelPicker";
+import { PlanBanner } from "@/components/input/PlanBanner";
 import { ProblemBar } from "@/components/input/ProblemBar";
 import { PromptInput } from "@/components/input/PromptInput";
 import { TimeLimitInput } from "@/components/input/TimeLimitInput";
@@ -48,6 +49,7 @@ export function AnalysisInputForm() {
 
   return (
     <div className="space-y-6">
+      <PlanBanner />
       <Card>
         <CardHeader step={1} title="평가 모드" description="연습한 시험 유형을 고르면 분석 기준이 달라집니다." />
         <div className="space-y-5 p-5">

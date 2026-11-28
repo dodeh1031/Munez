@@ -44,7 +44,8 @@ export default async function run(t) {
   t.ok((await localRecords(p2)).some((r) => r.id === second.jobId && r.promptText === "창 닫기 테스트용 문제" && !r.hasVideo), "recovered record saved (report only)");
   t.ok((await pending(p2)) === null, "marker cleared after recovery");
   await p2.locator("[role=status]").filter({ hasText: "결과를 기록에 저장했어요" }).screenshot({ path: t.shot("recovered.png") });
-  await visible2('button:has-text("기록 열기")').click();
+  // 알림의 버튼 (기록 화면의 '다음 연습 계획'에도 같은 이름의 버튼이 있음)
+  await visible2('[role=status]:has-text("결과를 기록에 저장했어요") button:has-text("기록 열기")').click();
   await p2.waitForURL("**/report");
   await visible2("text=저장된 기록").first().waitFor();
   t.ok(true, "opened the recovered record");

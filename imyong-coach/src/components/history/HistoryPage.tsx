@@ -18,6 +18,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
 import { Delta } from "@/components/history/Delta";
+import { PracticePlanCard } from "@/components/history/PracticePlanCard";
 import { FolderSyncCard } from "@/components/history/FolderSyncCard";
 import { ScoreTrendChart, Sparkline } from "@/components/history/ScoreTrendChart";
 import { StorageCard, useVideoSizes } from "@/components/history/StorageCard";
@@ -256,6 +257,7 @@ export function HistoryPage() {
               </Card>
             ) : (
               <>
+                <PracticePlanCard records={list} rubric={rubric} mode={mode} onOpen={(id) => void handleOpen(id)} />
                 {/* grid-cols-1(minmax 0): 창을 좁히면 그래프가 예전 너비에 걸려 페이지가 옆으로 밀리지 않게 */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <Card>

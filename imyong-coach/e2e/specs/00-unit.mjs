@@ -145,4 +145,26 @@ export default async function run(t) {
   const user = pp.buildPracticeUser({ mode: "demo", model: null, promptText: "", target, file: { uri: "x", mimeType: "video/mp4" }, durationSec: 75, customInstructions: "" });
   t.ok(user.includes("[지난 피드백]") && user.includes("길이 01:15") && user.includes("(입력 없음)"), "practice prompt has feedback, clip length, empty problem note");
   t.ok(pp.buildPracticeSystem("demo").includes("혼자 하는 시연") && pp.buildPracticeSystem("interview").includes("핵심 → 근거 → 실천"), "mode-specific practice rules");
+
+  t.step("8. 다음 연습 계획: 집중할 기준 · 지난 피드백 · 다시 연습 · 체크리스트");
+  const planLib = await importApp("src/lib/plan.ts");
+  const mk = (id, day, q, extra = {}) => {
+    const r = structuredClone(demo);
+    r.scores.operation.questioning.score = q;
+    r.segments[0] = { ...r.segments[0], sentiment: "critical", criterion: "operation.questioning", suggestion: `발문 개선 ${id}` };
+    return { ...rec(id, { createdAt: `2026-11-${String(day).padStart(2, "0")}T05:00:00.000Z`, report: r }), ...extra };
+  };
+  const now = Date.parse("2026-11-26T12:00:00.000Z"); // 목요일
+  const withFollowUp = mk("p3", 25, 1);
+  withFollowUp.report.followUp = { base: { recordId: "p2", createdAt: "2026-11-20T05:00:00.000Z", overall: 60 }, summary: "", items: [{ id: "p1", source: "반드시 보완", point: "닫힌 발문 줄이기", status: "not_yet", evidence: "", at: "" }, { id: "p2", source: "x", point: "칭찬 구체화", status: "improved", evidence: "", at: "" }] };
+  const seg0 = ps.segmentTarget(withFollowUp.report.segments[0], getRubric("demo"));
+  withFollowUp.practice = [{ id: "a1", targetKey: seg0.key, targetLabel: "도입 발문", createdAt: "2026-11-25T08:00:00.000Z", verdict: "partly", score: 3, summary: "", nextTry: "", model: "m" }];
+  const built = planLib.buildPracticePlan([mk("p1", 10, 2), mk("p2", 20, 2), withFollowUp], getRubric("demo"), now);
+  t.ok(built.focus[0].key === "operation.questioning" && built.focus[0].persistentWeak && built.focus[0].flagged === 3, "questioning first: persistent weak, flagged 3×");
+  t.ok(built.focus[0].scene?.recordId === "p3" && built.focus[0].tip === "발문 개선 p3", "scene + tip from the latest record");
+  t.ok(built.unresolved?.items.length === 1 && built.unresolved.items[0].point === "닫힌 발문 줄이기", "unresolved follow-up: not_yet only");
+  t.ok(built.practiceAgain.length === 1 && built.practiceAgain[0].verdict === "partly" && built.practiceAgain[0].scene, "scene needing more practice (with target)");
+  t.ok(built.week.analyses === 1 && built.week.practices === 1, "this week's counts (Mon start)");
+  t.ok(built.checklist.some((c) => c.id === "focus:operation.questioning") && built.checklist.some((c) => c.id.startsWith("followup:")), `checklist: ${built.checklist.map((c) => c.id).join(", ")}`);
+  t.ok(planLib.weekKey(now) === "2026-11-23" && planLib.buildPracticePlan([], getRubric("demo"), now) === null, "week key and empty history");
 }
