@@ -9,12 +9,18 @@ import {
 } from "@google/genai";
 import { analyzePayloadSchema, type AnalyzeEvent, type AnalyzePayload, type TokenUsage } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
-import { GeminiError, isMediaResolutionRejection, isSchemaRejection, toGeminiError } from "@/lib/gemini/server/errors";
+import {
+  GeminiError,
+  isMediaResolutionRejection,
+  isSchemaRejection,
+  toGeminiError,
+  transientRetryDelay,
+} from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson, toReport } from "@/lib/gemini/server/normalize";
 import { buildSystemInstruction, buildUserPrompt } from "@/lib/gemini/server/prompt";
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
-import { NO_KEY_MESSAGE, sleep } from "@/lib/gemini/server/util";
+import { NO_KEY_MESSAGE, forbiddenNdjson, foreignRequestReason, sleep, withRetry } from "@/lib/gemini/server/util";
 import { SAMPLE_REPORTS } from "@/lib/mock/sampleReport";
 import { getRubric } from "@/lib/rubrics";
 import { buildResponseSchema } from "@/lib/schema/report";
@@ -28,6 +34,8 @@ import { buildResponseSchema } from "@/lib/schema/report";
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const foreign = foreignRequestReason(request);
+  if (foreign) return forbiddenNdjson(foreign);
   const config = getGeminiConfig();
   let payload: AnalyzePayload | null = null;
   let image: File | null = null;
@@ -95,7 +103,24 @@ export async function POST(request: Request) {
       };
       const baseRequest = { model, contents: [createUserContent(parts)] };
 
-      send({ type: "status", message: "AI가 영상을 보고 채점하는 중… (영상 길이에 따라 1~3분)" });
+      const waitingMessage = "AI가 영상을 보고 채점하는 중… (영상 길이·모델에 따라 1~5분)";
+      send({ type: "status", message: waitingMessage });
+      /** 서버 혼잡(5xx)·분당 한도(429)·연결 끊김이면 잠시 뒤 자동으로 다시 요청 */
+      const retrying = <T,>(fn: () => Promise<T>) =>
+        withRetry(fn, {
+          signal,
+          retryDelay: transientRetryDelay,
+          onRetry: (attempt, delayMs, err) => {
+            console.warn(`[api/gemini/analyze] transient error, retry ${attempt} in ${delayMs}ms:`, err);
+            send({
+              type: "status",
+              message: `Gemini가 혼잡해 ${Math.round(delayMs / 1000)}초 뒤 자동으로 다시 요청합니다 (${attempt}/2)`,
+            });
+          },
+        }).then((result) => {
+          send({ type: "status", message: waitingMessage });
+          return result;
+        });
       let schemaFallback = false;
       /** 모델이 영상 해상도 설정을 거부하면 그 설정만 빼고 한 번 더 요청 */
       const openStream = async (cfg: GenerateContentConfig) => {
@@ -111,17 +136,19 @@ export async function POST(request: Request) {
       };
       let stream;
       try {
-        stream = await openStream({ ...baseConfig, responseJsonSchema: jsonSchema });
+        stream = await retrying(() => openStream({ ...baseConfig, responseJsonSchema: jsonSchema }));
       } catch (err) {
         if (!isSchemaRejection(err)) throw err;
         // 스키마가 너무 복잡하다고 거부되면, 스키마를 지시문에 넣고 JSON 모드로 다시 요청 (응답은 동일하게 검증)
         console.warn("[api/gemini/analyze] responseJsonSchema rejected, falling back:", err);
         schemaFallback = true;
         send({ type: "status", message: "응답 형식을 지시문으로 전달해 다시 요청하는 중…" });
-        stream = await openStream({
-          ...baseConfig,
-          systemInstruction: `${systemInstruction}\n\n[응답 JSON 스키마 — 이 구조를 정확히 따르세요]\n${JSON.stringify(jsonSchema)}`,
-        });
+        stream = await retrying(() =>
+          openStream({
+            ...baseConfig,
+            systemInstruction: `${systemInstruction}\n\n[응답 JSON 스키마 — 이 구조를 정확히 따르세요]\n${JSON.stringify(jsonSchema)}`,
+          }),
+        );
       }
 
       let text = "";

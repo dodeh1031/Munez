@@ -4,25 +4,8 @@ import { useEffect } from "react";
 import clsx from "clsx";
 import { CircleAlert, Cpu } from "lucide-react";
 import type { GeminiClientConfig } from "@/lib/gemini/events";
+import { loadSavedModel, saveModelChoice } from "@/lib/modelChoice";
 import { useSessionStore } from "@/lib/store";
-
-const STORAGE_KEY = "imyong-coach:model";
-
-function loadSavedModel(): string | null {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveModel(id: string) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, id);
-  } catch {
-    /* 사생활 보호 모드 등 */
-  }
-}
 
 /** 분석 모델 선택 — 분석할 때마다 고를 수 있고, 마지막 선택은 이 컴퓨터에 기억 */
 export function ModelPicker() {
@@ -76,7 +59,7 @@ export function ModelPicker() {
                 checked={selected}
                 onChange={() => {
                   setModelChoice(o.id);
-                  saveModel(o.id);
+                  saveModelChoice(o.id);
                 }}
                 className="mt-1 size-4 accent-indigo-600"
               />
@@ -92,6 +75,10 @@ export function ModelPicker() {
           );
         })}
       </fieldset>
+      <p className="text-xs text-slate-500">
+        무료 등급 키로 분석하면 Google이 업로드한 영상과 응답을 서비스 개선에 활용할 수 있어요(결제를 연결한 유료 등급은
+        활용하지 않음). 학생이나 다른 사람이 나오는 영상은 올리지 마세요.
+      </p>
       {!config.hasApiKey && !config.mock && (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />

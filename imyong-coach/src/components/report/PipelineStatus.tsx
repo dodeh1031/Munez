@@ -8,7 +8,8 @@ import { SaveRecordingButton } from "@/components/input/SaveRecordingButton";
 import { asciiFileBase, formatBytes, formatSeconds } from "@/lib/format";
 import { downloadHistoryFile, newRecord } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
-import { COST_NOTE, estimateCostUsd, formatUsd, modelLabel } from "@/lib/models";
+import { saveModelChoice } from "@/lib/modelChoice";
+import { COST_NOTE, MODEL_OPTIONS, estimateCostUsd, formatUsd, modelLabel } from "@/lib/models";
 import { cancelAnalysis, startAnalysis } from "@/lib/pipeline";
 import { useSessionStore, type PipelineStep } from "@/lib/store";
 
@@ -76,6 +77,7 @@ export function PipelineStatus() {
   const processed = useSessionStore((s) => s.processed);
   const meta = useSessionStore((s) => s.analysisMeta);
   const hasVideo = useSessionStore((s) => s.video !== null);
+  const modelChoice = useSessionStore((s) => s.modelChoice);
   const running = pipeline.status === "running";
   const elapsed = useElapsed(pipeline.startedAt, running);
 
@@ -107,6 +109,22 @@ export function PipelineStatus() {
             </button>
           )}
         </div>
+        {hasVideo &&
+          (pipeline.errorCode === "PAID_ONLY" || pipeline.errorCode === "MODEL_NOT_FOUND") &&
+          modelChoice !== MODEL_OPTIONS[0].id && (
+            <button
+              type="button"
+              onClick={() => {
+                const fallback = MODEL_OPTIONS[0].id;
+                useSessionStore.getState().setModelChoice(fallback);
+                saveModelChoice(fallback);
+                startAnalysis();
+              }}
+              className="mt-3 flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              <RotateCcw className="size-3.5" aria-hidden /> {MODEL_OPTIONS[0].label}(으)로 바꿔 다시 분석
+            </button>
+          )}
         {pipeline.errorCode === "NO_API_KEY" && (
           <div className="mt-3 rounded-lg bg-white/80 px-3 py-2.5 text-xs text-slate-700 ring-1 ring-rose-100">
             <p className="font-medium">설정 방법</p>

@@ -12,6 +12,7 @@ export type GeminiErrorCode =
   | "INVALID_KEY"
   | "MODEL_NOT_FOUND"
   | "RATE_LIMIT"
+  | "PAID_ONLY"
   | "SERVER_BUSY"
   | "FILE_EXPIRED"
   | "UPLOAD_FAILED"

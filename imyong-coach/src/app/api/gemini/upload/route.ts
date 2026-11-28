@@ -2,9 +2,9 @@ import { FileState } from "@google/genai";
 import { formatBytes } from "@/lib/format";
 import type { UploadEvent } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig } from "@/lib/gemini/server/config";
-import { GeminiError, toGeminiError } from "@/lib/gemini/server/errors";
+import { GeminiError, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
-import { NO_KEY_MESSAGE, sleep } from "@/lib/gemini/server/util";
+import { NO_KEY_MESSAGE, forbiddenNdjson, foreignRequestReason, sleep, withRetry } from "@/lib/gemini/server/util";
 
 /**
  * POST /api/gemini/upload  (multipart: file)
@@ -16,6 +16,8 @@ const PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
 const POLL_INTERVAL_MS = 2000;
 
 export async function POST(request: Request) {
+  const foreign = foreignRequestReason(request);
+  if (foreign) return forbiddenNdjson(foreign);
   const config = getGeminiConfig();
   let file: File | null = null;
   try {
@@ -47,11 +49,24 @@ export async function POST(request: Request) {
       if (!config.apiKey) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
 
       const ai = createGeminiClient({ ...config, apiKey: config.apiKey });
-      send({ type: "status", message: `Gemini로 업로드하는 중 (${formatBytes(file.size)})`, progress: 0.15 });
-      let uploaded = await ai.files.upload({
-        file,
-        config: { mimeType: file.type || "video/mp4", displayName: file.name, abortSignal: signal },
-      });
+      const uploadMessage = `Gemini로 업로드하는 중 (${formatBytes(file.size)})`;
+      send({ type: "status", message: uploadMessage, progress: 0.15 });
+      const retry = { signal, retryDelay: transientRetryDelay };
+      const upload = file;
+      let uploaded = await withRetry(
+        () =>
+          ai.files.upload({
+            file: upload,
+            config: { mimeType: upload.type || "video/mp4", displayName: upload.name, abortSignal: signal },
+          }),
+        {
+          ...retry,
+          onRetry: (attempt, delayMs, err) => {
+            console.warn(`[api/gemini/upload] transient error, retry ${attempt} in ${delayMs}ms:`, err);
+            send({ type: "status", message: `Gemini가 혼잡해 ${Math.round(delayMs / 1000)}초 뒤 다시 올립니다 (${attempt}/2)` });
+          },
+        },
+      );
       const fileName = uploaded.name;
       if (!fileName) throw new GeminiError("UPLOAD_FAILED", "Gemini 업로드 응답에 파일 이름이 없습니다.");
 
@@ -71,7 +86,7 @@ export async function POST(request: Request) {
           progress: 0.4 + 0.55 * Math.min(1, waited / 90),
         });
         await sleep(POLL_INTERVAL_MS, signal);
-        uploaded = await ai.files.get({ name: fileName, config: { abortSignal: signal } });
+        uploaded = await withRetry(() => ai.files.get({ name: fileName, config: { abortSignal: signal } }), retry);
       }
 
       send({

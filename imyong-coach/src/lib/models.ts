@@ -21,14 +21,14 @@ export const MODEL_OPTIONS: ModelOption[] = [
     id: "gemini-4-hydrogen",
     label: "Hydrogen",
     badge: "평소 연습",
-    description: "저렴하고 근거를 지어낼 확률이 낮은 편",
+    description: "저렴하고 근거를 지어낼 확률이 낮은 편 · 무료 등급 키로도 사용 가능",
     pricing: { input: 1.5, output: 7.5 },
   },
   {
     id: "gemini-4-neon",
     label: "Neon",
     badge: "정밀 점검",
-    description: "더 깊이 분석 · Hydrogen보다 비용 약 2배",
+    description: "더 깊이 분석 · Hydrogen보다 비용 약 2배 · 결제를 연결한 유료 등급 키에서만 사용 가능",
     pricing: { input: 3, output: 15 },
   },
 ];
