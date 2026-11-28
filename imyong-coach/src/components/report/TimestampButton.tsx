@@ -24,7 +24,7 @@ export function TimestampButton({ start, end, className }: { start: string; end?
     >
       <CirclePlay className="size-3.5" aria-hidden />
       {start}
-      {end && <span className="opacity-60">– {end}</span>}
+      {end && end !== start && <span className="opacity-60">– {end}</span>}
     </button>
   );
 }

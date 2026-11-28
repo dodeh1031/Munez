@@ -46,24 +46,66 @@ const sentiment = z
   .enum(["strength", "improve", "critical"])
   .describe("strength=잘한 점, improve=개선 권장, critical=반드시 보완");
 
-const makeSegmentSchema = (area: z.ZodType<string>) =>
-  z.object({
+/* 구간 피드백: 기본 항목 + 자세한 항목(예전 기록에는 없을 수 있어 화면용 스키마에서는 선택) */
+const segmentDetailShape = {
+  stage: z.string().describe("수업실연은 도입·전개·정리 중 하나, 심층면접은 '구상형 1'처럼 문항"),
+  criterion: z.string().describe("관련 세부 기준 '영역id.세부기준id' (예: operation.questioning)"),
+  quote: z.string().describe("그 장면에서 실제로 한 말 그대로 인용 (말이 없는 장면이면 빈 문자열)"),
+  why: z.string().describe("왜 중요한지 — 채점 기준·특수교육 원리 관점 (잘한 점이면 잘한 이유)"),
+  example: z.string().describe("교실(면접장)에서 그대로 따라 할 수 있는 대사·행동 예시"),
+};
+
+const makeSegmentSchema = (area: z.ZodType<string>, detail: "required" | "optional") => {
+  const base = {
     start: timestamp,
     end: timestamp,
     area: area.describe("관련 채점 영역 id"),
     sentiment,
     title: z.string().describe("한 줄 요약 (20자 내외)"),
-    observation: z.string().describe("영상에서 관찰된 사실"),
-    suggestion: z.string().describe("구체적인 개선 방법"),
-  });
+    observation: z.string().describe("영상에서 관찰된 사실 (무엇을 어떻게 했는지/하지 않았는지)"),
+    suggestion: z.string().describe("다음 연습에서 바로 할 수 있는 구체적인 개선 방법"),
+  };
+  return detail === "required"
+    ? z.object({ ...base, ...segmentDetailShape })
+    : z.object({
+        ...base,
+        stage: segmentDetailShape.stage.optional(),
+        criterion: segmentDetailShape.criterion.optional(),
+        quote: segmentDetailShape.quote.optional(),
+        why: segmentDetailShape.why.optional(),
+        example: segmentDetailShape.example.optional(),
+      });
+};
 
-export const alternativeSchema = z.object({
+/* 대체 발문·답변: 기본 항목 + 자세한 항목 */
+const alternativeVariantSchema = z.object({
+  label: z.string().describe("수업실연: 학생 수준·특성 (예: 구어 가능 학생, AAC 사용 학생) / 심층면접: 답변 부분 (핵심 한 문장, 근거·사례, 실천 방안)"),
+  text: z.string().describe("그대로 말할 수 있는 문장"),
+});
+const alternativeBase = {
   at: timestamp,
   original: z.string().describe("실제 발화한 만능틀·상투적 표현 인용"),
   problem: z.string().describe("만능틀로 판단한 이유"),
-  alternative: z.string().describe("문제 조건·학생 특성에 맞춘 대체 발문(수업실연) 또는 대체 답변(면접)"),
+  alternative: z.string().describe("가장 추천하는 대체 발문(수업실연) 또는 대체 답변(면접)"),
+};
+const alternativeDetailShape = {
+  context: z.string().describe("그 장면의 상황 (어떤 활동 중 누구에게 무엇을 하려던 참인지 / 어떤 문항의 어느 부분인지)"),
+  variants: z
+    .array(alternativeVariantSchema)
+    .describe("수업실연: 학생 수준별 대체 발문 2~3개 / 심층면접: 핵심 한 문장·근거·실천 방안으로 나눈 답변"),
+  ifStuck: z.string().describe("수업실연: 학생이 반응하지 못할 때 이어 갈 촉진 단계 / 심층면접: 꼬리 질문이 오면 이어 말할 문장"),
+  why: z.string().describe("대체 표현이 더 나은 이유 (확산적·구체적·학생 특성 반영 등 원리)"),
+};
+export const alternativeSchema = z.object({
+  ...alternativeBase,
+  context: alternativeDetailShape.context.optional(),
+  variants: alternativeDetailShape.variants.optional(),
+  ifStuck: alternativeDetailShape.ifStuck.optional(),
+  why: alternativeDetailShape.why.optional(),
 });
+const alternativeResponseSchema = z.object({ ...alternativeBase, ...alternativeDetailShape });
 export type Alternative = z.infer<typeof alternativeSchema>;
+export type AlternativeVariant = z.infer<typeof alternativeVariantSchema>;
 
 const summary = z.string().describe("총평 2~3문장");
 
@@ -180,7 +222,7 @@ const rubricScoresSchema = z.record(z.string(), z.record(z.string(), criterionSc
 /** scores[영역 id][세부 기준 id] */
 export type RubricScores = z.infer<typeof rubricScoresSchema>;
 
-const segmentSchema = makeSegmentSchema(z.string());
+const segmentSchema = makeSegmentSchema(z.string(), "optional");
 export type SegmentFeedback = z.infer<typeof segmentSchema>;
 
 const reportBase = {
@@ -243,8 +285,8 @@ export function buildResponseSchema(rubric: Rubric, followUpIds: string[] = []) 
     ),
   );
 
-  const segments = z.array(makeSegmentSchema(z.enum(areaIds))).describe("시간순 구간별 피드백");
-  const alternatives = z.array(alternativeSchema).describe("만능틀 탈피 대체 제안");
+  const segments = z.array(makeSegmentSchema(z.enum(areaIds), "required")).describe("시간순 구간별 피드백");
+  const alternatives = z.array(alternativeResponseSchema).describe("만능틀 탈피 대체 제안");
 
   if (rubric.mode === "demo") {
     return z.object({

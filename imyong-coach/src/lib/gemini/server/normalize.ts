@@ -98,11 +98,16 @@ function normalize(raw: unknown, durationSec: number | null, followUpIds: string
   const bySeconds = (a: unknown, b: unknown) =>
     (toSeconds(asObj(a)?.start) ?? 0) - (toSeconds(asObj(b)?.start) ?? 0);
 
+  const validCriteria = new Set(getRubric(mode).areas.flatMap((a) => a.criteria.map((c) => `${a.id}.${c.id}`)));
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
   for (const seg of asArr(root.segments)) {
     const s = asObj(seg);
     if (!s) continue;
     s.start = ts(s.start, false);
     s.end = ts(s.end, false);
+    // 자세한 항목: 빠지면 빈 문자열, 세부 기준 id가 틀리면 비움
+    for (const k of ["stage", "quote", "why", "example"]) s[k] = str(s[k]);
+    s.criterion = validCriteria.has(str(s.criterion)) ? s.criterion : "";
     if ((toSeconds(s.start) ?? 0) > (toSeconds(s.end) ?? 0)) [s.start, s.end] = [s.end, s.start];
   }
   if (Array.isArray(root.segments)) root.segments.sort(bySeconds);
@@ -122,7 +127,13 @@ function normalize(raw: unknown, durationSec: number | null, followUpIds: string
 
   for (const alt of asArr(root.alternatives)) {
     const a = asObj(alt);
-    if (a) a.at = ts(a.at, false);
+    if (!a) continue;
+    a.at = ts(a.at, false);
+    for (const k of ["context", "ifStuck", "why"]) a[k] = str(a[k]);
+    a.variants = asArr(a.variants).flatMap((v) => {
+      const o = asObj(v);
+      return o && str(o.text).trim() ? [{ label: str(o.label), text: str(o.text) }] : [];
+    });
   }
   for (const check of asArr(root.conditionChecks)) {
     const c = asObj(check);
