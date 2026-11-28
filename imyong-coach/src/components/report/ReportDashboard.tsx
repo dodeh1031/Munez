@@ -66,7 +66,7 @@ function SessionDashboard() {
   const video = useSessionStore((s) => s.video);
   const sessionMode = useSessionStore((s) => s.mode);
   const promptText = useSessionStore((s) => s.promptText);
-  const promptImage = useSessionStore((s) => s.promptImage);
+  const promptFiles = useSessionStore((s) => s.promptFiles);
   const realReport = useSessionStore((s) => s.report);
   const processed = useSessionStore((s) => s.processed);
   const analyzedInput = useSessionStore((s) => s.analyzedInput);
@@ -135,7 +135,7 @@ function SessionDashboard() {
         <PromptSummary
           mode={sessionMode}
           text={promptText}
-          image={promptImage}
+          attachments={promptFiles}
           timeLimits={timing.timeLimits}
           requests={realReport ? analyzedInput?.requests : currentRequests}
         />
@@ -237,7 +237,7 @@ function SavedRecordDashboard({ viewing }: { viewing: ViewingRecord }) {
         <PromptSummary
           mode={record.mode}
           text={record.promptText}
-          image={null}
+          attachments={[]}
           timeLimits={record.timeLimits}
           requests={record.customInstructions}
         />

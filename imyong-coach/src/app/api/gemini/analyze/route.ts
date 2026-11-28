@@ -21,6 +21,15 @@ import { parseModelJson, toReport } from "@/lib/gemini/server/normalize";
 import { buildSystemInstruction, buildUserPrompt } from "@/lib/gemini/server/prompt";
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
 import { NO_KEY_MESSAGE, forbiddenNdjson, foreignRequestReason, sleep, withRetry } from "@/lib/gemini/server/util";
+import {
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_TOTAL,
+  MAX_IMAGE_BYTES,
+  MAX_PDF_BYTES,
+  attachmentKind,
+  attachmentMime,
+} from "@/lib/attachments";
+import { formatBytes } from "@/lib/format";
 import { SAMPLE_REPORTS } from "@/lib/mock/sampleReport";
 import { getRubric } from "@/lib/rubrics";
 import { buildResponseSchema } from "@/lib/schema/report";
@@ -31,26 +40,22 @@ import { buildResponseSchema } from "@/lib/schema/report";
  * 채점표 스키마로 구조화된 JSON(Structured Output)을 받아 검증한 뒤 리포트로 돌려줍니다.
  */
 
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-
 export async function POST(request: Request) {
   const foreign = foreignRequestReason(request);
   if (foreign) return forbiddenNdjson(foreign);
   const config = getGeminiConfig();
   let payload: AnalyzePayload | null = null;
-  let image: File | null = null;
+  let files: File[] = [];
   let badRequest = "분석 요청 형식이 올바르지 않습니다.";
   try {
     const form = await request.formData();
     payload = analyzePayloadSchema.parse(JSON.parse(String(form.get("payload"))));
-    const img = form.get("image");
-    if (img instanceof File && img.size > 0) {
-      if (img.size > MAX_IMAGE_BYTES) {
-        badRequest = "문제지 이미지가 너무 큽니다(15MB 이하로 줄여 주세요).";
-        payload = null;
-      } else {
-        image = img;
-      }
+    // 문제지 첨부 (예전 화면의 단일 'image'도 받음)
+    files = [...form.getAll("files"), ...form.getAll("image")].filter((v): v is File => v instanceof File && v.size > 0);
+    const problem = checkAttachments(files);
+    if (problem) {
+      badRequest = problem;
+      payload = null;
     }
   } catch {
     payload = null;
@@ -69,15 +74,18 @@ export async function POST(request: Request) {
 
       const ai = createGeminiClient({ ...config, apiKey: config.apiKey });
       const parts: Part[] = [createPartFromUri(payload.file.uri, payload.file.mimeType)];
-      if (image) {
-        const data = Buffer.from(await image.arrayBuffer()).toString("base64");
-        parts.push(createPartFromBase64(data, image.type || "image/jpeg"));
+      for (const file of files) {
+        const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+        parts.push(createPartFromBase64(data, attachmentMime(file)));
       }
       parts.push({
         text: buildUserPrompt({
           mode: payload.mode,
           promptText: payload.promptText,
-          hasImage: image !== null,
+          attachments: {
+            images: files.filter((f) => attachmentKind(f) === "image").length,
+            pdfs: files.filter((f) => attachmentKind(f) === "pdf").length,
+          },
           durationSec: payload.durationSec,
           timeLimits: payload.timeLimits,
           previous,
@@ -201,6 +209,22 @@ export async function POST(request: Request) {
       send({ type: "error", code: e.code, message: e.message });
     }
   });
+}
+
+/** 문제지 첨부 검사 (문제가 있으면 안내 문구) */
+function checkAttachments(files: File[]): string | null {
+  if (files.length > MAX_ATTACHMENTS) return `문제지는 ${MAX_ATTACHMENTS}개까지 첨부할 수 있어요.`;
+  for (const f of files) {
+    const kind = attachmentKind(f);
+    if (!kind) return `'${f.name}'은(는) 첨부할 수 없는 형식이에요. 사진(JPG·PNG 등)이나 PDF만 올려 주세요.`;
+    if (kind === "image" && f.size > MAX_IMAGE_BYTES) return `'${f.name}' 사진이 너무 커요(${formatBytes(MAX_IMAGE_BYTES)} 이하).`;
+    if (kind === "pdf" && f.size > MAX_PDF_BYTES) return `'${f.name}' PDF가 너무 커요(${formatBytes(MAX_PDF_BYTES)} 이하).`;
+  }
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  if (total > MAX_ATTACHMENT_TOTAL) {
+    return `첨부한 문제지가 모두 ${formatBytes(total)}로 너무 커요(합계 ${formatBytes(MAX_ATTACHMENT_TOTAL)} 이하). 일부를 빼거나 PDF 대신 필요한 쪽만 캡처해 올려 주세요.`;
+  }
+  return null;
 }
 
 function toUsage(u: GenerateContentResponseUsageMetadata | undefined): TokenUsage | null {

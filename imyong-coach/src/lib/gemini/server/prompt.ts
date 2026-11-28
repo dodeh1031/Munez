@@ -70,7 +70,7 @@ function demoInstructions(): string {
    · why: 채점 기준·특수교육 원리(개별화, 긍정적 행동지원, 촉진 위계, 기능적 교육과정 등) 관점에서 왜 중요한지. 잘한 점이면 왜 잘했는지
    · suggestion: 다음 연습에서 바로 할 행동
    · example: 교실에서 그대로 말하거나 할 수 있는 대사·행동 스크립트. 수업 조건의 학생 특성·자료를 반영하고 경어를 씁니다. 잘한 점이면 이를 더 발전시키는 예시를 씁니다.
-3) conditionChecks: 문제지(텍스트·이미지)에 제시된 수업 조건을 빠짐없이 하나씩 추출해 충족(met)/부분 충족(partial)/미충족(missed)으로 판정합니다. 조건이 제시되지 않았으면 빈 배열로 둡니다.
+3) conditionChecks: 문제지(텍스트·첨부한 사진·PDF)에 제시된 수업 조건을 빠짐없이 하나씩 추출해 충족(met)/부분 충족(partial)/미충족(missed)으로 판정합니다. 조건이 제시되지 않았으면 빈 배열로 둡니다.
 4) flowChecklist(수업 흐름 점검, 초등특수 수업실연 평가 체크리스트): 아래 항목마다 done(○ 했음)/partial(△ 부분적으로)/missing(× 해야 했는데 빠짐)/na(해당 없음·영상에서 확인 불가)로 판정하고, 했거나 빠진 장면이 있으면 at에 타임스탬프를 적습니다. 전개 항목은 활동 전체(활동 1·2·3)를 보고 판단하며 note에 어느 활동에서 어떻게 했는지, 무엇이 빠졌는지 적습니다.
 ${flow}
    · 기타(협동학습·노래·실무원·공간 활용)는 수업 조건이나 활동에 해당할 때만 판정하고 아니면 na입니다. 문제행동 중재는 (가상 학생 포함) 문제행동 상황이 없으면 na입니다.
@@ -150,19 +150,28 @@ ${CONSISTENCY_RULES}`;
 export function buildUserPrompt(input: {
   mode: EvalMode;
   promptText: string;
-  hasImage: boolean;
+  /** 첨부한 문제지 개수 */
+  attachments?: { images: number; pdfs: number };
   durationSec: number | null;
   timeLimits: TimeLimits | null;
   previous?: PreviousFeedback | null;
   requests?: string;
 }): string {
+  const images = input.attachments?.images ?? 0;
+  const pdfs = input.attachments?.pdfs ?? 0;
+  const attachedCount = images + pdfs;
+  const attached = [images ? `사진·캡처 ${images}장` : null, pdfs ? `PDF ${pdfs}개` : null].filter(Boolean).join(", ");
   const lines = [
     `평가 모드: ${input.mode === "demo" ? "수업실연" : "심층면접 (구상형·즉답형)"}`,
     input.durationSec ? `영상 길이: ${formatSeconds(input.durationSec)} (타임스탬프는 이 범위 안에서)` : null,
     "",
     input.mode === "demo" ? "[문제지: 수업 조건·학습목표]" : "[문제지: 면접 문항]",
-    input.promptText.trim() || (input.hasImage ? "(첨부한 문제지 이미지를 참고하세요)" : "(제공되지 않음 — 영상 내용만으로 판단하세요)"),
-    input.hasImage && input.promptText.trim() ? "(첨부한 문제지 이미지도 함께 참고하세요)" : null,
+    input.promptText.trim() ||
+      (attached ? `(첨부한 문제지 ${attached}를 모두 읽고 판단하세요)` : "(제공되지 않음 — 영상 내용만으로 판단하세요)"),
+    attached && input.promptText.trim() ? `(첨부한 문제지 ${attached}도 모두 함께 참고하세요)` : null,
+    attachedCount > 1
+      ? "(문제지가 여러 개입니다. 수업 조건·학생 특성·학습목표·차시 계획이 여러 장에 나뉘어 있을 수 있으니 모든 장을 빠짐없이 읽고, 서로 연결해 판단하세요)"
+      : null,
     "",
     ...timeConditionLines(input.mode, input.timeLimits, input.durationSec),
     "",

@@ -14,13 +14,14 @@ import { TimeLimitInput } from "@/components/input/TimeLimitInput";
 import { VideoInput } from "@/components/input/VideoInput";
 import { MODE_META } from "@/lib/constants";
 import { isSameAsLastAnalysis, startAnalysis } from "@/lib/pipeline";
+import { sameFiles } from "@/lib/attachments";
 import { hasLimits, limitsForMode, sameLimits } from "@/lib/timeLimits";
 import { useSessionStore } from "@/lib/store";
 
 export function AnalysisInputForm() {
   const router = useRouter();
   const mode = useSessionStore((s) => s.mode);
-  const hasPrompt = useSessionStore((s) => s.promptText.trim().length > 0 || s.promptImage !== null);
+  const hasPrompt = useSessionStore((s) => s.promptText.trim().length > 0 || s.promptFiles.length > 0);
   const hasVideo = useSessionStore((s) => s.video !== null);
   const hasTime = useSessionStore((s) => hasLimits(limitsForMode(s.timeLimits, s.mode)));
   const running = useSessionStore((s) => s.pipeline.status === "running");
@@ -32,7 +33,7 @@ export function AnalysisInputForm() {
       s.analyzedInput?.processedFile === s.processed?.file &&
       s.analyzedInput?.mode === s.mode &&
       s.analyzedInput?.promptText === s.promptText &&
-      s.analyzedInput?.image === (s.promptImage?.file ?? null) &&
+      sameFiles(s.analyzedInput?.files, s.promptFiles.map((f) => f.file)) &&
       sameLimits(s.analyzedInput?.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       s.analyzedInput?.model === s.modelChoice &&
       s.analyzedInput?.compareWith === s.compareWith &&
@@ -64,7 +65,7 @@ export function AnalysisInputForm() {
           <CardHeader
             step={2}
             title={mode === "demo" ? "수업 조건 입력" : "면접 문항 입력"}
-            description="기출문제나 연습 문항, 문제지 사진, 시간 조건을 넣으세요."
+            description="기출문제나 연습 문항을 적거나 문제지 사진·PDF를 첨부하고, 시간 조건을 넣으세요."
           />
           <div className="space-y-5 p-5">
             <PromptInput />

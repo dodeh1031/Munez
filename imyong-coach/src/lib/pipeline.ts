@@ -5,6 +5,7 @@ import type { AnalysisMeta, GeminiErrorCode, PreviousFeedback } from "@/lib/gemi
 import { newRecord } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
 import type { AnalysisReport } from "@/lib/schema/report";
+import { sameFiles } from "@/lib/attachments";
 import { hasLimits, limitsForMode, sameLimits, type TimeLimits } from "@/lib/timeLimits";
 import {
   useSessionStore,
@@ -44,7 +45,7 @@ export function isSameAsLastAnalysis(): boolean {
       last.processedFile === s.processed.file &&
       last.mode === s.mode &&
       last.promptText === s.promptText &&
-      last.image === (s.promptImage?.file ?? null) &&
+      sameFiles(last.files, s.promptFiles.map((f) => f.file)) &&
       sameLimits(last.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       last.model === s.modelChoice &&
       last.compareWith === s.compareWith &&
@@ -82,7 +83,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
   const snapshot = useSessionStore.getState();
   const mode = snapshot.mode;
   const promptText = snapshot.promptText;
-  const image = snapshot.promptImage?.file ?? null;
+  const files = snapshot.promptFiles.map((f) => f.file);
   const timeLimits = limitsForMode(snapshot.timeLimits, mode);
   const model = snapshot.modelChoice;
   const compareWith = snapshot.compareWith;
@@ -113,15 +114,15 @@ async function run(video: SelectedVideo, ac: AbortController) {
     let uploaded = await ensureUploaded(media, signal, false);
     let result;
     try {
-      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
     } catch (err) {
       if (!(err instanceof GeminiClientError && err.code === "FILE_EXPIRED")) throw err;
       uploaded = await ensureUploaded(media, signal, true);
-      result = await analyze(uploaded, { mode, promptText, image, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
+      result = await analyze(uploaded, { mode, promptText, files, timeLimits, model, previous, requests, durationSec: video.durationSec ?? media.durationSec }, signal);
     }
     if (signal.aborted) return;
 
-    const input: AnalyzedInput = { mode, promptText, image, processedFile: media.file, timeLimits, model, compareWith, requests };
+    const input: AnalyzedInput = { mode, promptText, files, processedFile: media.file, timeLimits, model, compareWith, requests };
     useSessionStore.getState().setAnalysis({ ...result, input });
     set({ status: "complete", step: null, progress: 1, detail: null, finishedAt: Date.now() });
     void saveToHistory({
@@ -200,7 +201,7 @@ async function analyze(
   input: {
     mode: AnalyzedInput["mode"];
     promptText: string;
-    image: File | null;
+    files: File[];
     timeLimits: TimeLimits;
     model: string | null;
     previous: PreviousFeedback | null;
@@ -221,7 +222,7 @@ async function analyze(
       customInstructions: input.requests,
       file: { uri: uploaded.uri, mimeType: uploaded.mimeType },
     },
-    input.image,
+    input.files,
     {
       signal,
       onStatus: (message) => set({ detail: message }),

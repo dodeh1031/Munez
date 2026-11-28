@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { PreprocessResult } from "@/lib/ffmpeg/preprocess";
+import type { AttachmentKind } from "@/lib/attachments";
 import type { AnalysisMeta, GeminiClientConfig, GeminiErrorCode, UploadedFileInfo } from "@/lib/gemini/events";
 import type { HistoryRecord } from "@/lib/history/types";
 import type { AnalysisReport, EvalMode } from "@/lib/schema/report";
@@ -25,9 +26,12 @@ export interface SelectedVideo {
   height: number;
 }
 
-export interface SelectedImage {
+/** 문제지 첨부 한 개 (사진·캡처·PDF) */
+export interface PromptAttachment {
+  id: string;
   file: File;
   url: string;
+  kind: AttachmentKind;
 }
 
 /** 전처리된 분석용 영상 */
@@ -47,7 +51,8 @@ export interface UploadedMedia extends UploadedFileInfo {
 export interface AnalyzedInput {
   mode: EvalMode;
   promptText: string;
-  image: File | null;
+  /** 문제지 첨부 (순서대로) */
+  files: File[];
   processedFile: File;
   /** 이번 분석에 쓴 시간 조건 (모드에 맞는 값만) */
   timeLimits: TimeLimits;
@@ -103,7 +108,7 @@ const IDLE_PIPELINE: PipelineState = {
 interface SessionState {
   mode: EvalMode;
   promptText: string;
-  promptImage: SelectedImage | null;
+  promptFiles: PromptAttachment[];
   video: SelectedVideo | null;
   /** 웹캠 녹화 원본을 파일로 저장했는지 (안 했으면 창을 닫을 때 경고) */
   videoSaved: boolean;
@@ -135,7 +140,8 @@ interface SessionState {
 
   setMode: (mode: EvalMode) => void;
   setPromptText: (text: string) => void;
-  setPromptImage: (file: File | null) => void;
+  addPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
+  removePromptFile: (id: string) => void;
   setTimeLimits: (patch: Partial<TimeLimits>, options?: { loaded?: boolean }) => void;
   setModelChoice: (model: string | null) => void;
   setServerConfig: (config: GeminiClientConfig) => void;
@@ -161,7 +167,7 @@ function revokeViewing(v: ViewingRecord | null) {
 export const useSessionStore = create<SessionState>()((set, get) => ({
   mode: "demo",
   promptText: "",
-  promptImage: null,
+  promptFiles: [],
   video: null,
   videoSaved: false,
   timeLimits: EMPTY_TIME_LIMITS,
@@ -193,10 +199,18 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   setTimeLimits: (patch, options) =>
     set((s) => ({ timeLimits: { ...s.timeLimits, ...patch }, timeLimitsLoaded: options?.loaded ?? s.timeLimitsLoaded })),
 
-  setPromptImage: (file) => {
-    const prev = get().promptImage;
-    if (prev) URL.revokeObjectURL(prev.url);
-    set({ promptImage: file ? { file, url: URL.createObjectURL(file) } : null });
+  addPromptFiles: (items) =>
+    set((s) => ({
+      promptFiles: [
+        ...s.promptFiles,
+        ...items.map(({ file, kind }) => ({ id: crypto.randomUUID(), file, kind, url: URL.createObjectURL(file) })),
+      ],
+    })),
+
+  removePromptFile: (id) => {
+    const target = get().promptFiles.find((f) => f.id === id);
+    if (target) URL.revokeObjectURL(target.url);
+    set((s) => ({ promptFiles: s.promptFiles.filter((f) => f.id !== id) }));
   },
 
   setVideo: (video) => {

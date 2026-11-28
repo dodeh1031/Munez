@@ -4,25 +4,26 @@ import Image from "next/image";
 import { FileText, MessageSquarePlus, Timer } from "lucide-react";
 import { MODE_META } from "@/lib/constants";
 import type { EvalMode } from "@/lib/schema/report";
-import type { SelectedImage } from "@/lib/store";
+import type { PromptAttachment } from "@/lib/store";
 import { hasLimits, koreanDuration, type TimeLimits } from "@/lib/timeLimits";
 
 export function PromptSummary({
   mode,
   text,
-  image,
+  attachments,
   timeLimits,
   requests,
 }: {
   mode: EvalMode;
   text: string;
-  image: SelectedImage | null;
+  /** 문제지 첨부 (저장된 기록에는 없음) */
+  attachments: PromptAttachment[];
   timeLimits?: TimeLimits | null;
   /** AI에게 덧붙인 요청 사항 */
   requests?: string;
 }) {
   const showTime = hasLimits(timeLimits);
-  const empty = !text.trim() && !image && !showTime && !requests?.trim();
+  const empty = !text.trim() && attachments.length === 0 && !showTime && !requests?.trim();
   const timeParts = timeLimits
     ? [
         timeLimits.lessonMin ? `실연 ${koreanDuration(timeLimits.lessonMin * 60)}` : null,
@@ -56,10 +57,31 @@ export function PromptSummary({
                 {text}
               </p>
             )}
-            {image && (
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100">
-                <Image src={image.url} alt="첨부한 문제지" fill unoptimized className="object-contain" />
-              </div>
+            {attachments.length > 0 && (
+              <ul className="grid grid-cols-3 gap-2">
+                {attachments.map((att, i) => (
+                  <li key={att.id} className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                    {att.kind === "image" ? (
+                      <a href={att.url} target="_blank" rel="noreferrer" className="relative block aspect-[3/4]" title="크게 보기">
+                        <Image src={att.url} alt={`첨부한 문제지 ${i + 1}`} fill unoptimized className="object-cover" />
+                      </a>
+                    ) : (
+                      <a
+                        href={att.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex aspect-[3/4] flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-600"
+                        title="PDF 열기"
+                      >
+                        <FileText className="size-6 text-rose-500" aria-hidden /> PDF
+                      </a>
+                    )}
+                    <p className="truncate px-1.5 py-1 text-[11px] text-slate-500" title={att.file.name}>
+                      {i + 1}. {att.file.name}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             )}
             {requests?.trim() && (
               <div className="rounded-lg bg-indigo-50/60 px-3 py-2 text-xs text-slate-700">

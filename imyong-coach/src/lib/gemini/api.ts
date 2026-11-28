@@ -71,7 +71,7 @@ export async function uploadToGemini(
 
 export async function analyzeWithGemini(
   payload: AnalyzePayload,
-  image: File | null,
+  files: File[],
   opts: {
     signal: AbortSignal;
     onStatus: (message: string) => void;
@@ -80,7 +80,7 @@ export async function analyzeWithGemini(
 ): Promise<{ report: AnalysisReport; meta: AnalysisMeta }> {
   const form = new FormData();
   form.append("payload", JSON.stringify(payload));
-  if (image) form.append("image", image);
+  for (const file of files) form.append("files", file);
   const res = await post("/api/gemini/analyze", form, opts.signal);
   let result: { report: AnalysisReport; meta: AnalysisMeta } | null = null;
   await readNdjson<AnalyzeEvent>(res, (e) => {
