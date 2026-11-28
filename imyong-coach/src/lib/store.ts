@@ -129,6 +129,8 @@ interface SessionState {
   /** AI에게 추가로 요청할 점 (모드별) */
   requests: Record<EvalMode, string>;
   requestsLoaded: boolean;
+  /** 보관함에서 불러오거나 보관한 문제 (분석 기록에 연결됨). 다른 모드로 바꾸면 연결이 끊김 */
+  activeProblem: { id: string; mode: EvalMode } | null;
 
   pipeline: PipelineState;
   processed: ProcessedMedia | null;
@@ -144,6 +146,9 @@ interface SessionState {
   setMode: (mode: EvalMode) => void;
   setPromptText: (text: string) => void;
   addPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
+  /** 첨부를 통째로 바꿈 (보관함 문제 불러오기) */
+  setPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
+  setActiveProblem: (problem: { id: string; mode: EvalMode } | null) => void;
   removePromptFile: (id: string) => void;
   setTimeLimits: (patch: Partial<TimeLimits>, options?: { loaded?: boolean }) => void;
   setModelChoice: (model: string | null) => void;
@@ -181,6 +186,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   compareTouched: false,
   requests: { demo: "", interview: "" },
   requestsLoaded: false,
+  activeProblem: null,
 
   pipeline: IDLE_PIPELINE,
   processed: null,
@@ -192,7 +198,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   viewing: null,
   selfScore: null,
 
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set((s) => ({ mode, activeProblem: s.activeProblem && s.activeProblem.mode !== mode ? null : s.activeProblem })),
+  setActiveProblem: (activeProblem) => set({ activeProblem }),
   setPromptText: (promptText) => set({ promptText }),
   setModelChoice: (modelChoice) => set({ modelChoice }),
   setServerConfig: (serverConfig) => set({ serverConfig }),
@@ -209,6 +216,11 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
         ...items.map(({ file, kind }) => ({ id: crypto.randomUUID(), file, kind, url: URL.createObjectURL(file) })),
       ],
     })),
+
+  setPromptFiles: (items) => {
+    for (const f of get().promptFiles) URL.revokeObjectURL(f.url);
+    set({ promptFiles: items.map(({ file, kind }) => ({ id: crypto.randomUUID(), file, kind, url: URL.createObjectURL(file) })) });
+  },
 
   removePromptFile: (id) => {
     const target = get().promptFiles.find((f) => f.id === id);

@@ -27,6 +27,7 @@ import { downloadHistoryFile, parseHistoryFile } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
 import type { HistoryRecord } from "@/lib/history/types";
 import { openRecord, removeStoredVideos } from "@/lib/history/viewer";
+import { useProblemsStore } from "@/lib/problems/store";
 import { SCORE_MAX, TONE_CLASS, areaAverage, getRubric, overallScore, toneFor100 } from "@/lib/rubrics";
 import { EVAL_MODES, type EvalMode } from "@/lib/schema/report";
 import { selfOverall } from "@/lib/selfScore";
@@ -50,6 +51,9 @@ export function HistoryPage() {
   const status = useHistoryStore((s) => s.status);
   const error = useHistoryStore((s) => s.error);
   const [modeChoice, setModeChoice] = useState<EvalMode | null>(null);
+  /** 문제별로 보기: "all" | "none"(보관함 문제 없이 분석) | 문제 id */
+  const [problemFilter, setProblemFilter] = useState<string>("all");
+  const problems = useProblemsStore((s) => s.problems);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const thisMonth = useThisMonth();
@@ -57,6 +61,7 @@ export function HistoryPage() {
 
   useEffect(() => {
     void useHistoryStore.getState().load();
+    void useProblemsStore.getState().load();
   }, []);
 
   const sizes = useVideoSizes(records);
@@ -64,7 +69,17 @@ export function HistoryPage() {
   // 기본 탭: 가장 최근 기록의 모드
   const mode: EvalMode = modeChoice ?? records.at(-1)?.mode ?? "demo";
   const rubric = getRubric(mode);
-  const list = records.filter((r) => r.mode === mode);
+  const modeRecords = records.filter((r) => r.mode === mode);
+  const problemTitle = new Map(problems.map((p) => [p.id, p.title]));
+  const knownProblem = (r: HistoryRecord) => (r.problemId && problemTitle.has(r.problemId) ? r.problemId : null);
+  // 이 모드의 문제 중 기록이 있거나 보관함에 있는 것 (기록 많은 순)
+  const problemOptions = problems
+    .filter((p) => p.mode === mode)
+    .map((p) => ({ id: p.id, title: p.title, count: modeRecords.filter((r) => r.problemId === p.id).length }))
+    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+  const unlinkedCount = modeRecords.filter((r) => !knownProblem(r)).length;
+  const filter = problemFilter === "all" || problemFilter === "none" || problemOptions.some((o) => o.id === problemFilter) ? problemFilter : "all";
+  const list = modeRecords.filter((r) => (filter === "all" ? true : filter === "none" ? !knownProblem(r) : r.problemId === filter));
   const rows = list.map((record, i) => ({
     record,
     round: i + 1,
@@ -214,9 +229,30 @@ export function HistoryPage() {
           />
 
           <div role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${mode}`} className="space-y-6">
+            {problemOptions.length > 0 && modeRecords.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <label className="flex items-center gap-2 text-slate-600">
+                  문제별로 보기
+                  <select
+                    value={filter}
+                    onChange={(e) => setProblemFilter(e.target.value)}
+                    className="max-w-[20rem] rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                  >
+                    <option value="all">모든 기록 ({modeRecords.length})</option>
+                    {problemOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.title} ({o.count})
+                      </option>
+                    ))}
+                    {unlinkedCount > 0 && <option value="none">보관함 문제 없이 분석한 기록 ({unlinkedCount})</option>}
+                  </select>
+                </label>
+                {filter !== "all" && <span className="text-xs text-slate-500">회차는 고른 문제 안에서 다시 세요.</span>}
+              </div>
+            )}
             {rows.length === 0 ? (
               <Card className="px-6 py-12 text-center text-sm text-slate-500">
-                {MODE_META[mode].label} 기록이 아직 없어요.
+                {filter === "all" ? `${MODE_META[mode].label} 기록이 아직 없어요.` : "이 문제로 분석한 기록이 아직 없어요."}
               </Card>
             ) : (
               <>
@@ -331,6 +367,9 @@ export function HistoryPage() {
                                 <span title={COST_NOTE}>· 약 {formatUsd(recordCost(record)!)}</span>
                               )}
                               {record.source === "imported" && <span>· 가져온 기록</span>}
+                              {knownProblem(record) && filter === "all" && (
+                                <span className="text-indigo-700">· 문제: {problemTitle.get(record.problemId!)}</span>
+                              )}
                               {record.report.followUp && (
                                 <span title="지난 연습 피드백 중 이번에 개선된 항목 수">
                                   · 지난 피드백 개선{" "}

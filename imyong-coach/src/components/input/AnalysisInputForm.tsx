@@ -9,6 +9,7 @@ import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
 import { CustomRequestInput } from "@/components/input/CustomRequestInput";
 import { ModeToggle } from "@/components/input/ModeToggle";
 import { ModelPicker } from "@/components/input/ModelPicker";
+import { ProblemBar } from "@/components/input/ProblemBar";
 import { PromptInput } from "@/components/input/PromptInput";
 import { TimeLimitInput } from "@/components/input/TimeLimitInput";
 import { VideoInput } from "@/components/input/VideoInput";
@@ -68,6 +69,7 @@ export function AnalysisInputForm() {
             description="기출문제나 연습 문항을 적거나 문제지 사진·PDF를 첨부하고, 시간 조건을 넣으세요."
           />
           <div className="space-y-5 p-5">
+            <ProblemBar />
             <PromptInput />
             <div className="border-t border-slate-100 pt-4">
               <TimeLimitInput />

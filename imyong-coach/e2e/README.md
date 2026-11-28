@@ -1,0 +1,45 @@
+# 자동 점검 (e2e)
+
+앱을 고친 뒤 기존 기능이 그대로 동작하는지 한 번에 확인합니다.
+**실제 Gemini나 API 키는 쓰지 않습니다.** 가짜 Gemini 서버(`lib/fake-gemini.mjs`)가 응답하므로 비용이 들지 않습니다.
+
+```bash
+npm run e2e                    # 전체 (5분 정도)
+npm run e2e -- history sync    # 파일 이름에 history·sync가 들어간 점검만
+npm run e2e -- unit            # 화면 없이 순수 함수만 (몇 초)
+npm run e2e -- --no-build      # 빌드 확인 건너뛰기
+```
+
+실행기(`run.mjs`)가 하는 일:
+
+1. 테스트 파일 준비 — 40초 영상·큰 사진·PDF 등을 `e2e/.assets/`에 만듭니다(처음 한 번, **ffmpeg 필요**).
+2. 소스가 바뀌었으면 실사용 모드로 빌드합니다(`scripts/build-stamp.mjs`로 판단).
+3. 가짜 Gemini(3999번)와 `next start`(3100번, `127.0.0.1`)를 켭니다. 포트는 `E2E_FAKE_PORT`·`E2E_APP_PORT`로 바꿀 수 있습니다.
+4. `specs/*.mjs`를 이름 순서대로 실행하고 결과를 보여 줍니다. 스크린샷·PDF·서버 로그는 `e2e/.output/`에 남습니다.
+
+필요한 것: Node 20 이상, Playwright + Chromium(Claude 클라우드 환경에는 미리 설치됨. 내 컴퓨터라면 `npm i -D playwright && npx playwright install chromium`), ffmpeg.
+
+## 점검 목록
+
+| 파일 | 내용 |
+| --- | --- |
+| `00-unit` | 기록 합치기·삭제 표시, 세부 기준 변화 계산, 키 가림·오류 정보, 같은 문제 찾기, 모델 응답 보정 |
+| `01-guard-retry` | 다른 사이트·주소 요청 차단, 503·분당 한도 자동 재시도, 무료 등급 Neon 안내·Hydrogen 전환, 하루 한도 |
+| `02-models` | 모델 선택지(Hydrogen·Neon), `.env`의 목록에 없는 모델 무시 |
+| `03-analysis-flow` | 첫 분석 대기 화면, 기다리며 자기 채점, 다음 연습에서 집중할 점, 인쇄 |
+| `04-work-protection` | 웹캠 녹화 원본 저장(저장 창·다운로드), 창 닫기 경고, 예상 비용 |
+| `05-followup-storage` | 지난 피드백 반영 확인, 영상 저장 공간 정리 |
+| `06-rubric-fused` | 융합 채점표, 수업 흐름 점검, 평가원 10분형, 평가영역 보기, 스터디 양식, 예전 기록 호환 |
+| `07-detailed-feedback` | 자세한 구간 피드백·필터, 수준별 대체 발문·촉진 단계 |
+| `08-requests` | AI에게 요청할 점(예시·모드별 기억·요청 포함·기록 저장) |
+| `09-attachments` | 문제지 사진·PDF 여러 장, 큰 사진 줄이기, 붙여넣기, 서버 검사 |
+| `10-history-trend` | 세부 기준별 변화표(요약·툴팁·정렬·휴대폰 너비) |
+| `11-error-info` | 오류 정보 복사, 오류 문구 속 키 가림 |
+| `12-folder-sync` | 드라이브 폴더 동기화(학교↔집, 삭제 전달, 손상 파일 보호, 허용 필요 상태) |
+| `13-self-score-speech` | 분석 중 자기 채점 → AI 비교, 말하기 지표·발화 검색, 인쇄 PDF |
+| `14-problems` | 문제 보관함(저장·불러오기·첨부 복원·같은 문제 연결·지난 기록 묶기·폴더 동기화) |
+
+## 점검 추가하기
+
+`specs/NN-이름.mjs`를 만들고 `export default async function run(t) { … }`를 내보냅니다.
+`t`에는 `base`(앱 주소), `assets`(테스트 파일 경로), `open()`(새 창 → `{ page, errors, visible }`), `ok(조건, 설명)`, `step(제목)`, `shot(파일)`(스크린샷 경로), `fake.mode()`·`fake.log()`가 있습니다. 화면이 필요 없으면 `export const needsApp = false`로 서버 없이 실행됩니다. 앱의 TypeScript 함수는 `importApp("src/…")`(`lib/load-ts.mjs`)로 바로 불러올 수 있습니다.

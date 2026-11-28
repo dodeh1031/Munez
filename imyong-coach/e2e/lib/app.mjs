@@ -1,0 +1,52 @@
+// 여러 테스트에서 쓰는 앱 조작 도우미
+
+/** 입력 화면에서 영상 파일 고르기 */
+export async function selectVideo(page, file) {
+  await page.setInputFiles('input[type=file][accept^="video"]', file);
+  await page.waitForSelector(`text=${file.split("/").pop()}`);
+}
+
+/** 'AI 분석 시작' → 리포트 화면에서 완료까지 기다리기 */
+export async function analyze(page, { waitSaved = false, timeout = 180000 } = {}) {
+  await page.locator('button:has-text("AI 분석 시작") >> visible=true').click();
+  await page.waitForURL("**/report");
+  await page.waitForSelector("text=AI 분석 완료", { timeout });
+  if (waitSaved) await page.waitForSelector("text=기록에 저장됨", { timeout: 15000 });
+}
+
+/** 인쇄용 화면을 잠깐 그려 글자만 가져오기 */
+export function printText(page) {
+  return page.evaluate(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+    const text = document.querySelector(".print-root")?.textContent ?? "";
+    window.dispatchEvent(new Event("afterprint"));
+    return text;
+  });
+}
+
+/** 브라우저(IndexedDB)에 저장된 분석 기록 */
+export function localRecords(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("imyong-coach");
+        req.onsuccess = () => {
+          const get = req.result.transaction("records").objectStore("records").getAll();
+          get.onsuccess = () => {
+            req.result.close();
+            resolve(get.result);
+          };
+          get.onerror = reject;
+        };
+        req.onerror = reject;
+      }),
+  );
+}
+
+/** 기록 백업 파일 형식으로 감싸기 */
+export const historyFile = (records) => ({ app: "imyong-coach", kind: "history", version: 1, exportedAt: new Date().toISOString(), records });
+
+/** 기록 화면의 '기록 불러오기'로 파일 넣기 */
+export async function importHistory(page, file) {
+  await page.setInputFiles('input[type=file][accept="application/json,.json"]', file);
+}

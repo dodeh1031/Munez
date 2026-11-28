@@ -89,6 +89,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
   const model = snapshot.modelChoice;
   const compareWith = snapshot.compareWith;
   const requests = snapshot.requests[mode].trim();
+  const problemId = snapshot.activeProblem?.mode === mode ? snapshot.activeProblem.id : undefined;
   // 저장된 기록을 보고 있었다면 닫고 이번 분석 진행 상황을 보여 줌
   snapshot.setViewing(null);
 
@@ -134,6 +135,7 @@ async function run(video: SelectedVideo, ac: AbortController) {
       durationSec: video.durationSec ?? media.durationSec,
       timeLimits,
       customInstructions: requests || undefined,
+      problemId,
       report: result.report,
       meta: result.meta,
       video: media.file,
@@ -292,6 +294,7 @@ async function saveToHistory(input: {
   durationSec: number | null;
   timeLimits: TimeLimits;
   customInstructions?: string;
+  problemId?: string;
   report: AnalysisReport;
   meta: AnalysisMeta;
   video: File;

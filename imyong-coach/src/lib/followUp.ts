@@ -169,9 +169,29 @@ export function promptSimilarity(a: string, b: string): number {
   return (2 * overlap) / total;
 }
 
-/** 같은 모드에서 문제 문구가 거의 같은(80% 이상) 가장 최근 기록 */
-export function suggestPreviousRecord(records: HistoryRecord[], mode: EvalMode, promptText: string): HistoryRecord | null {
-  if (squash(promptText).length < 8) return null;
+/**
+ * 비교할 지난 기록 제안: 보관함 문제로 연습 중이면 그 문제의 가장 최근 기록,
+ * 아니면 같은 모드에서 문제 문구가 거의 같은(80% 이상) 가장 최근 기록
+ */
+export function suggestPreviousRecord(
+  records: HistoryRecord[],
+  mode: EvalMode,
+  promptText: string,
+  problemId?: string | null,
+): HistoryRecord | null {
   const sameMode = records.filter((r) => r.mode === mode).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (problemId) {
+    const linked = sameMode.find((r) => r.problemId === problemId);
+    if (linked) return linked;
+  }
+  if (squash(promptText).length < 8) return null;
   return sameMode.find((r) => promptSimilarity(promptText, r.promptText) >= 0.8) ?? null;
+}
+
+/** 문제를 보관할 때 함께 묶을 만한 지난 기록 (같은 모드, 아직 문제에 연결되지 않았고 문구가 거의 같은 것) */
+export function similarUnlinkedRecords(records: HistoryRecord[], mode: EvalMode, promptText: string, knownProblemIds: Set<string>): HistoryRecord[] {
+  if (squash(promptText).length < 8) return [];
+  return records.filter(
+    (r) => r.mode === mode && !(r.problemId && knownProblemIds.has(r.problemId)) && promptSimilarity(promptText, r.promptText) >= 0.8,
+  );
 }

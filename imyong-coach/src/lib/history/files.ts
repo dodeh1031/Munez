@@ -24,6 +24,7 @@ export function newRecord(input: {
   meta: AnalysisMeta | null;
   selfScore?: SelfScore | null;
   customInstructions?: string;
+  problemId?: string;
 }): HistoryRecord {
   return {
     id: crypto.randomUUID(),

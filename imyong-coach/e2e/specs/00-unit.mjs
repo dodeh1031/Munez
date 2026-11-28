@@ -1,0 +1,136 @@
+// 화면 없이 바로 확인하는 순수 함수 점검 (몇 초)
+import { importApp } from "../lib/load-ts.mjs";
+
+export const title = "순수 함수: 합치기·변화표·오류 정보·응답 보정";
+export const needsApp = false;
+
+const rec = (id, { createdAt = "2026-11-01T00:00:00.000Z", updatedAt, mode = "demo", promptText = "", report } = {}) => ({
+  id,
+  version: 1,
+  createdAt,
+  ...(updatedAt ? { updatedAt } : {}),
+  mode,
+  title: id,
+  promptText,
+  durationSec: 40,
+  report,
+  meta: null,
+  hasVideo: true,
+  source: "local",
+});
+
+export default async function run(t) {
+  const { SAMPLE_REPORTS } = await importApp("src/lib/mock/sampleReport.ts");
+  const demo = SAMPLE_REPORTS.demo;
+
+  t.step("1. 기록 합치기 (학교·집 동기화)");
+  const merge = await importApp("src/lib/history/merge.ts");
+  const local = [rec("a", { report: demo }), rec("b", { report: demo }), rec("c", { report: demo })];
+  const incoming = [
+    rec("a", { report: demo, updatedAt: "2026-11-05T00:00:00.000Z" }), // 더 최근에 고침
+    rec("b", { report: demo }), // 같음
+    rec("d", { report: demo }), // 새 기록
+  ];
+  const plan = merge.planMerge(local, incoming, { tombstones: [{ id: "c", deletedAt: "2026-11-02T00:00:00.000Z" }] });
+  t.ok(plan.add.map((r) => r.id).join() === "d" && plan.add[0].hasVideo === false && plan.add[0].source === "imported", "new record added without video");
+  t.ok(plan.update.map((r) => r.id).join() === "a" && plan.update[0].hasVideo === true, "newer edit wins, local video flag kept");
+  t.ok(plan.remove.join() === "c" && plan.unchanged === 1, "tombstone removes c, b unchanged");
+  const revived = merge.pruneTombstones([rec("c", { report: demo, updatedAt: "2026-11-03T00:00:00.000Z" })], [{ id: "c", deletedAt: "2026-11-02T00:00:00.000Z" }]);
+  t.ok(revived.length === 0, "tombstone pruned when record edited after deletion");
+  t.ok(merge.syncSignature(local, []) === merge.syncSignature([...local].reverse(), []), "sync signature ignores order");
+
+  t.step("2. 세부 기준별 변화표 계산");
+  const { buildCriterionTrend, trendHighlights, sortTrendRows } = await importApp("src/lib/history/criterionTrend.ts");
+  const { getRubric } = await importApp("src/lib/rubrics/index.ts");
+  const withScore = (score, drop) => {
+    const r = structuredClone(demo);
+    r.scores.operation.questioning.score = score;
+    if (drop) delete r.scores.special.supportStaff;
+    return r;
+  };
+  const trendRecords = [rec("r1", { report: withScore(2, true) }), rec("r2", { report: withScore(2) }), rec("r3", { report: withScore(1) })];
+  const rows = buildCriterionTrend(getRubric("demo"), trendRecords);
+  const q = rows.find((r) => r.key === "operation.questioning");
+  t.ok(q.values.join() === "2,2,1" && q.persistentWeak && q.change === -1 && q.recentChange === -1, "questioning: 2→2→1 persistent weak");
+  t.ok(rows.find((r) => r.key === "special.supportStaff").values[0] === null, "missing criterion in old record → null");
+  t.ok(trendHighlights(rows).weak.some((r) => r.key === "operation.questioning"), "highlights list it as weak");
+  t.ok(sortTrendRows(rows, "weakFirst")[0].key === "operation.questioning", "weak-first sort puts it on top");
+
+  t.step("3. 오류 정보: 키 가림 · 개인 정보 제외");
+  const { redactSecrets } = await importApp("src/lib/redact.ts");
+  const leaked = "bad key AIzaSyFAKE_KEY_1234567890abcdefXYZ at https://x.test/v1?key=SECRET&y=1 Authorization: Bearer abc.def";
+  const red = redactSecrets(leaked);
+  t.ok(!/AIzaSy|SECRET|abc\.def/.test(red) && red.includes("[API 키 숨김]"), `redacted: ${red}`);
+  const { buildErrorInfo, describeBrowser } = await importApp("src/lib/errorReport.ts");
+  t.ok(describeBrowser("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Whale/4.29 Safari/537.36") === "Whale 4 · Windows 10/11", "Naver Whale detected before Chrome");
+  const info = buildErrorInfo(
+    {
+      at: new Date(2026, 10, 28, 14, 3),
+      code: "BAD_REQUEST",
+      message: `Gemini가 요청을 거부했습니다: ${leaked}`,
+      detail: `HTTP 400 · ApiError · ${leaked}`,
+      step: "analyze",
+      progress: 0.4,
+      lastStatus: null,
+      elapsedSec: 12,
+      mode: "demo",
+      model: "gemini-4-hydrogen",
+      video: { durationSec: 40, size: 1000, type: "video/mp4", source: "upload", width: 1280, height: 720 },
+      processed: null,
+      attachments: { images: 1, pdfs: 1 },
+      hasTimeLimits: true,
+      compare: false,
+      hasRequests: true,
+    },
+    { runMode: "실사용 모드 (npm start)", origin: "http://localhost:3000", browser: "Chrome 131 · Windows 10/11", builtAt: "2026-11-28 13:00" },
+  );
+  t.ok(!/AIzaSy|SECRET/.test(info) && info.includes("단계: AI 분석 (진행 40%)") && info.includes("첨부 문제지: 사진 1 · PDF 1"), "error info: step, attachments, no secrets");
+  t.ok(info.includes("(내용은 안내 문구와 같음)"), "duplicate raw text collapsed");
+
+  t.step("4. 지난 피드백 비교: 같은 문제 찾기 · 집중할 점");
+  const followUp = await importApp("src/lib/followUp.ts");
+  const P = "초등 3~4학년군 국어, 학습목표: 상황에 맞는 인사말을 할 수 있다. [조건] ① AAC를 활용할 것";
+  t.ok(followUp.promptSimilarity(P, `${P} `) === 1 && followUp.promptSimilarity(P, "완전히 다른 수학 문제입니다 분수의 덧셈") < 0.3, "prompt similarity");
+  const prev = [rec("old", { createdAt: "2026-11-01T00:00:00.000Z", promptText: P, report: demo }), rec("other", { createdAt: "2026-11-02T00:00:00.000Z", promptText: "수학 분수", report: demo })];
+  t.ok(followUp.suggestPreviousRecord(prev, "demo", `${P}.`)?.id === "old", "suggests the same-problem record");
+  const top = followUp.pickPriorities(demo, 3);
+  t.ok(top.length === 3 && top[0].label === "반드시 보완", `priorities: ${top.map((p) => p.label).join(" | ")}`);
+
+  t.step("5. 모델 응답 보정 (형식이 조금 어긋나도 받아들임)");
+  const { toReport, parseModelJson } = await importApp("src/lib/gemini/server/normalize.ts");
+  const raw = structuredClone(demo);
+  delete raw.mode;
+  raw.segments[0].start = "0:00";
+  raw.alternatives[0].at = "2:30";
+  delete raw.flowChecklist;
+  const fixed = toReport(parseModelJson("```json\n" + JSON.stringify(raw) + "\n```"), "demo", 600);
+  t.ok(fixed.segments[0].start === "00:00" && fixed.alternatives[0].at === "02:30", "timestamps padded to MM:SS");
+  t.ok(Object.values(fixed.flowChecklist).every((v) => v.status === "na"), "missing flow checklist filled with 'na'");
+
+  t.step("6. 문제 보관함: 합치기 · 바뀜 판단 · 이름");
+  const pm = await importApp("src/lib/problems/merge.ts");
+  const pf = await importApp("src/lib/problems/files.ts");
+  const problem = (id, updatedAt, extra = {}) => ({
+    id,
+    version: 1,
+    mode: "demo",
+    title: id,
+    promptText: "조건",
+    timeLimits: { lessonMin: 15, preparedMin: null, instantMin: null, note: "" },
+    attachments: [{ hash: "b".repeat(64), name: "sheet.pdf", type: "application/pdf", size: 10, kind: "pdf" }],
+    createdAt: "2026-11-01T00:00:00.000Z",
+    updatedAt,
+    ...extra,
+  });
+  const pplan = pm.planProblemMerge(
+    [problem("x", "2026-11-02T00:00:00.000Z"), problem("y", "2026-11-02T00:00:00.000Z")],
+    [problem("x", "2026-11-03T00:00:00.000Z", { title: "renamed" }), problem("z", "2026-11-01T00:00:00.000Z")],
+    [{ id: "y", deletedAt: "2026-11-04T00:00:00.000Z" }],
+  );
+  t.ok(pplan.update[0]?.title === "renamed" && pplan.add[0]?.id === "z" && pplan.remove.join() === "y", "problem merge: newer rename, new problem, deletion");
+  const base = problem("x", "2026-11-02T00:00:00.000Z");
+  const same = { promptText: "조건 ", files: [{ name: "sheet.pdf", size: 10, type: "application/pdf" }], timeLimits: { lessonMin: 15, preparedMin: 9, instantMin: null, note: "" } };
+  t.ok(!pf.differsFromProblem(base, same), "same input (other-mode time ignored, trailing space) → unchanged");
+  t.ok(pf.differsFromProblem(base, { ...same, timeLimits: { ...same.timeLimits, lessonMin: 20 } }) && pf.differsFromProblem(base, { ...same, files: [] }), "time or attachment change → changed");
+  t.ok(pf.defaultProblemTitle("\n  첫 줄 제목  \n둘째 줄", [], "demo") === "첫 줄 제목" && pf.defaultProblemTitle("", [{ name: "기출 2024.pdf" }], "demo") === "기출 2024", "default title from first line or file name");
+}

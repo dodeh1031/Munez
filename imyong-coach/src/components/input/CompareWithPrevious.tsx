@@ -22,6 +22,7 @@ export function CompareWithPrevious() {
   const selectId = useId();
   const mode = useSessionStore((s) => s.mode);
   const promptText = useSessionStore((s) => s.promptText);
+  const problemId = useSessionStore((s) => s.activeProblem?.id ?? null);
   const compareWith = useSessionStore((s) => s.compareWith);
   const touched = useSessionStore((s) => s.compareTouched);
   const setCompareWith = useSessionStore((s) => s.setCompareWith);
@@ -52,9 +53,9 @@ export function CompareWithPrevious() {
       return;
     }
     if (touched) return;
-    const suggestion = suggestPreviousRecord(options, mode, promptText);
+    const suggestion = suggestPreviousRecord(options, mode, promptText, problemId);
     if ((suggestion?.id ?? null) !== compareWith) setCompareWith(suggestion?.id ?? null, false);
-  }, [status, options, mode, promptText, compareWith, selected, touched, setCompareWith]);
+  }, [status, options, mode, promptText, problemId, compareWith, selected, touched, setCompareWith]);
 
   const feedback = useMemo(() => (selected ? buildPreviousFeedback(selected) : null), [selected]);
   const rubric = getRubric(mode);

@@ -43,3 +43,7 @@ next-env.d.ts
 
 # ffmpeg.wasm 코어 (postinstall 시 node_modules에서 복사됨)
 /public/ffmpeg/
+
+# 자동 점검(e2e)이 만드는 테스트 파일·스크린샷
+/e2e/.assets/
+/e2e/.output/
