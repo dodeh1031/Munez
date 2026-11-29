@@ -79,6 +79,8 @@ const PREFS_KEY = "imyong-coach:exam-prefs";
 interface ExamPrefs {
   planMin: Partial<Record<EvalMode, number>>;
   autoStop: boolean;
+  /** 심층면접 즉답형을 소리로 읽어 주기 */
+  readAloud: boolean;
 }
 
 export function loadExamPrefs(): ExamPrefs {
@@ -89,16 +91,16 @@ export function loadExamPrefs(): ExamPrefs {
       const v = raw?.planMin?.[m];
       if (typeof v === "number" && v > 0 && v <= 180) planMin[m] = v;
     }
-    return { planMin, autoStop: raw?.autoStop !== false };
+    return { planMin, autoStop: raw?.autoStop !== false, readAloud: raw?.readAloud !== false };
   } catch {
-    return { planMin: {}, autoStop: true };
+    return { planMin: {}, autoStop: true, readAloud: true };
   }
 }
 
-export function saveExamPrefs(mode: EvalMode, planMin: number, autoStop: boolean) {
+export function saveExamPrefs(mode: EvalMode, planMin: number, autoStop: boolean, readAloud: boolean) {
   try {
     const prev = loadExamPrefs();
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ planMin: { ...prev.planMin, [mode]: planMin }, autoStop }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ planMin: { ...prev.planMin, [mode]: planMin }, autoStop, readAloud }));
   } catch {
     /* 사생활 보호 모드 등 */
   }
@@ -124,4 +126,38 @@ export function beep(ctx: AudioContext | null, freq = 880, ms = 180, times = 2) 
   } catch {
     /* 소리는 없어도 화면 안내로 충분 */
   }
+}
+
+/* ───────────── 즉답형 읽어 주기 (브라우저·OS의 한국어 음성, 비용 없음) ───────────── */
+
+/** 읽을 글: 줄 앞의 '[즉답형 1]', '즉답형:' 같은 표시는 면접관이 읽지 않으므로 뺌 */
+export function speechText(instant: string): string {
+  return instant
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[[(<【〈]?\s*즉답형\s*\d*\s*[\])>】〉]?\s*[:.)]?\s*/, "").trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** 한국어 음성 고르기 (이 컴퓨터에 깔린 음성을 먼저 — 인터넷 없이도 읽음) */
+export function pickKoreanVoice<V extends { lang: string; localService: boolean }>(voices: V[]): V | null {
+  const ko = voices.filter((v) => v.lang?.toLowerCase().replace("_", "-").startsWith("ko"));
+  return ko.find((v) => v.localService) ?? ko[0] ?? null;
+}
+
+/** 음성 목록은 처음에 비어 있다가 나중에 채워지기도 해서 잠깐 기다림 */
+export function loadVoices(timeoutMs = 1500): Promise<SpeechSynthesisVoice[]> {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  if (!synth) return Promise.resolve([]);
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      synth.removeEventListener("voiceschanged", done);
+      clearTimeout(timer);
+      resolve(synth.getVoices());
+    };
+    const timer = setTimeout(done, timeoutMs);
+    synth.addEventListener("voiceschanged", done);
+  });
 }

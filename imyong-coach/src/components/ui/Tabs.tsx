@@ -29,6 +29,22 @@ export function Tabs<T extends string>({
   const firstMore = tabs.findIndex((t) => t.group === "more");
   // 휴대폰: 탭을 한 줄로 두고 옆으로 밀어 보기 (더 있으면 오른쪽 끝을 흐리게)
   const listRef = useRef<HTMLDivElement>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // 키보드: ←/→로 이웃 탭, Home/End로 처음·끝 탭 (바로 선택됨). Tab 키는 탭 줄을 한 번에 지나감(선택된 탭만 Tab 순서에 있음)
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t.id === value);
+    const last = tabs.length - 1;
+    const next =
+      e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i <= 0 ? last : i - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const id = tabs[next].id;
+    onChange(id);
+    const el = buttons.current.get(id);
+    el?.focus();
+    el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const focusable = tabs.some((t) => t.id === value) ? value : tabs[0]?.id;
   const [moreRight, setMoreRight] = useState(false);
   const measure = () => {
     const el = listRef.current;
@@ -48,6 +64,7 @@ export function Tabs<T extends string>({
         role="tablist"
         aria-label={label}
         onScroll={measure}
+        onKeyDown={onKeyDown}
         className="flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
       >
       {tabs.map((tab, i) => {
@@ -65,6 +82,11 @@ export function Tabs<T extends string>({
               type="button"
               role="tab"
               id={`${idPrefix}-tab-${tab.id}`}
+              ref={(el) => {
+                if (el) buttons.current.set(tab.id, el);
+                else buttons.current.delete(tab.id);
+              }}
+              tabIndex={tab.id === focusable ? 0 : -1}
               aria-selected={selected}
               aria-controls={`${idPrefix}-panel`}
               data-group={more ? "more" : "main"}

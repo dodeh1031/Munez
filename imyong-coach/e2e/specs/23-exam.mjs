@@ -10,7 +10,35 @@ const IV_INSTANT = "[즉답형] 학부모가 개별화교육계획 회의에 불
 
 export default async function run(t) {
   const cam = await t.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
-  const { page, errors, visible } = await t.open({ using: cam, deviceScaleFactor: 2 });
+  const { page, context, errors, visible } = await t.open({ using: cam, deviceScaleFactor: 2 });
+  // 가짜 음성 엔진: 읽은 글을 모아 두고 1.5초 뒤 '다 읽음'
+  await context.addInitScript(() => {
+    window.__spoken = [];
+    const voices = [
+      { name: "Fake EN", lang: "en-US", localService: true },
+      { name: "Fake 한국어", lang: "ko-KR", localService: true },
+    ];
+    const synth = {
+      getVoices: () => voices,
+      speak(u) {
+        window.__spoken.push({ text: u.text, voice: u.voice?.name, lang: u.lang });
+        setTimeout(() => u.onend?.(), 1500);
+      },
+      cancel() {},
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      value: class {
+        constructor(text) {
+          this.text = text;
+        }
+      },
+      configurable: true,
+    });
+  });
+  const micOn = () => page.evaluate(() => [...document.querySelectorAll("video")].find((v) => v.srcObject)?.srcObject.getAudioTracks()[0]?.enabled);
   const spin = (name) => page.getByRole("spinbutton", { name });
   const saveProblem = async (text, name) => {
     await page.fill("#prompt-text", text);
@@ -89,6 +117,12 @@ export default async function run(t) {
   t.ok((await page.locator('section[aria-label="즉답형 문항"]').count()) === 0, "즉답형 not shown at the start of recording");
   await visible('section[aria-label="즉답형 문항"]').waitFor({ timeout: 15000 });
   t.ok((await visible('section[aria-label="즉답형 문항"]').innerText()).includes("개별화교육계획 회의에 불참"), "즉답형 revealed after 구상형 time");
+  await visible("text=읽는 중 · 녹화 소리 잠시 꺼짐").waitFor({ timeout: 4000 });
+  t.ok((await micOn()) === false, "mic muted while the question is read");
+  const spoken = await page.evaluate(() => window.__spoken);
+  t.ok(spoken.length === 1 && spoken[0].voice === "Fake 한국어" && spoken[0].text === "학부모가 개별화교육계획 회의에 불참하겠다고 합니다. 어떻게 대응하겠습니까?", `read with the Korean voice, label stripped: ${JSON.stringify(spoken)}`);
+  await page.locator("text=읽는 중 · 녹화 소리 잠시 꺼짐").waitFor({ state: "detached", timeout: 5000 });
+  t.ok((await micOn()) === true, "mic back on after reading");
   await page.screenshot({ path: t.shot("instant.png") });
   await visible("text=녹화를 마쳤어요").waitFor({ timeout: 20000 });
   const ivSummary = await visible('section[aria-label="실전 결과"]').innerText();
@@ -120,6 +154,11 @@ export default async function run(t) {
   await visible('button:has-text("즉답형 보기")').click();
   await visible('section[aria-label="즉답형 문항"]').waitFor();
   t.ok(true, "manual reveal");
+  await page.locator("text=읽는 중 · 녹화 소리 잠시 꺼짐").waitFor({ state: "detached", timeout: 6000 });
+  const before = (await page.evaluate(() => window.__spoken)).length;
+  await visible('button:has-text("다시 듣기")').click();
+  await visible("text=읽는 중 · 녹화 소리 잠시 꺼짐").waitFor();
+  t.ok((await page.evaluate(() => window.__spoken)).length === before + 1, "다시 듣기 reads again");
   await visible('button:has-text("녹화 종료")').click();
   await visible("text=녹화를 마쳤어요").waitFor({ timeout: 15000 });
   t.ok(/즉답형\s+녹화 00:0\d에 제시/.test(await visible('section[aria-label="실전 결과"]').innerText()), "manual reveal time recorded");

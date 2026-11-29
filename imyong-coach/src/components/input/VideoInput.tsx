@@ -24,7 +24,19 @@ export function VideoInput() {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="영상 입력 방식" className="inline-flex rounded-lg bg-slate-100 p-1">
+      <div
+        role="tablist"
+        aria-label="영상 입력 방식"
+        className="inline-flex rounded-lg bg-slate-100 p-1"
+        onKeyDown={(e) => {
+          // ←/→, Home/End로 탭 바꾸기 (두 개라 어느 쪽이든 다른 탭으로)
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+          e.preventDefault();
+          const next: VideoSource = e.key === "Home" ? "upload" : e.key === "End" ? "webcam" : tab === "upload" ? "webcam" : "upload";
+          setTab(next);
+          document.getElementById(`video-tab-${next}`)?.focus();
+        }}
+      >
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -32,6 +44,7 @@ export function VideoInput() {
             role="tab"
             id={`video-tab-${id}`}
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
             aria-controls={`video-panel-${id}`}
             onClick={() => setTab(id)}
             className={clsx(

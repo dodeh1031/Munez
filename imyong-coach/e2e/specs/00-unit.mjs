@@ -200,4 +200,16 @@ export default async function run(t) {
   t.ok(ms.requests.demo.text === "집 요청" && ms.exemplars.demo.updatedAt === "2026-11-25T00:00:00.000Z" && localChanged, "newer request from home, newer exemplars kept locally");
   t.ok(homeS.exemplars.interview.items.length === 0 && homeS.exemplars.interview.on === false, "invalid exemplar dropped on parse");
   t.ok(!ss.mergeSettings(localS, localS).localChanged && ss.settingsSignature(localS) !== ss.settingsSignature(homeS), "same → no change; signature differs by times");
+
+  t.step("11. 실전 모드: 즉답형 나누기 · 읽을 글 · 한국어 음성 고르기");
+  const examLib = await importApp("src/lib/exam.ts");
+  const sp = examLib.splitInstant("[구상형 1] 협력 방안?\n[즉답형 1] 학부모가 불참하겠다고 합니다.\n[즉답형 2] 어떻게 하겠습니까?");
+  t.ok(sp.prepared === "[구상형 1] 협력 방안?" && sp.instant.startsWith("[즉답형 1]"), "split at the first 즉답형 line");
+  t.ok(examLib.speechText(sp.instant) === "학부모가 불참하겠다고 합니다. 어떻게 하겠습니까?", `labels stripped for reading: ${examLib.speechText(sp.instant)}`);
+  const vs = [
+    { name: "en", lang: "en-US", localService: true },
+    { name: "online-ko", lang: "ko-KR", localService: false },
+    { name: "Heami", lang: "ko_KR", localService: true },
+  ];
+  t.ok(examLib.pickKoreanVoice(vs).name === "Heami" && examLib.pickKoreanVoice(vs.slice(0, 2)).name === "online-ko" && examLib.pickKoreanVoice(vs.slice(0, 1)) === null, "prefers a local Korean voice, falls back to online, null if none");
 }

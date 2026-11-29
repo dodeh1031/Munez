@@ -2,13 +2,25 @@
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
-import { Bell, FileText, LoaderCircle, NotebookPen, Square, Timer, X } from "lucide-react";
+import { Bell, FileText, LoaderCircle, NotebookPen, Square, Timer, Volume2, X } from "lucide-react";
 import { useBeforeUnload } from "@/components/layout/UnloadGuard";
 import { ExamDone, type ExamResult } from "@/components/exam/ExamDone";
 import { ExamSetup, type ExamSetupResult } from "@/components/exam/ExamSetup";
 import { attachmentKind } from "@/lib/attachments";
 import { MAX_VIDEO_SECONDS, MODE_META } from "@/lib/constants";
-import { beep, clock, examTimeLimits, pickRandom, recordLimitSec, saveExamPrefs, splitInstant, type ExamTimes } from "@/lib/exam";
+import {
+  beep,
+  clock,
+  examTimeLimits,
+  loadVoices,
+  pickKoreanVoice,
+  pickRandom,
+  recordLimitSec,
+  saveExamPrefs,
+  speechText,
+  splitInstant,
+  type ExamTimes,
+} from "@/lib/exam";
 import { timeStamp } from "@/lib/format";
 import { loadProblemIntoSession } from "@/lib/problems/session";
 import { useProblemsStore } from "@/lib/problems/store";
@@ -30,6 +42,8 @@ interface Run {
   times: ExamTimes;
   autoStop: boolean;
   limitSec: number | null;
+  /** 즉답형을 소리로 읽어 주기 (면접 + 즉답형 문항이 있을 때만) */
+  readAloud: boolean;
 }
 
 const COUNTDOWN_SEC = 5;
@@ -54,6 +68,8 @@ export function ExamRunner() {
   const [revealedAtSec, setRevealedAtSec] = useState<number | null>(null);
   const [memo, setMemo] = useState("");
   const [result, setResult] = useState<ExamResult | null>(null);
+  const [reading, setReading] = useState(false);
+  const [speechNote, setSpeechNote] = useState<string | null>(null);
   const [lastPickId, setLastPickId] = useState<string | null>(null);
 
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -67,6 +83,7 @@ export function ExamRunner() {
   const runRef = useRef<Run | null>(null);
   const planUsedRef = useRef(0);
   const revealedRef = useRef<number | null>(null);
+  const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useBeforeUnload(phase === "planning" || phase === "countdown" || phase === "recording" || phase === "saving");
 
@@ -78,10 +95,22 @@ export function ExamRunner() {
     void wakeRef.current?.release().catch(() => {});
     wakeRef.current = null;
   };
+  /** 읽기를 멈추고 녹화 소리를 다시 켬 */
+  const stopSpeech = () => {
+    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+    speechTimerRef.current = null;
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* 지원 안 함 */
+    }
+    streamRef.current?.getAudioTracks().forEach((t) => (t.enabled = true));
+  };
 
   // 화면을 떠나면(다른 메뉴로 이동) 카메라를 끄고, 녹화 중이었다면 지금까지 녹화한 것을 저장
   useEffect(
     () => () => {
+      stopSpeech();
       const rec = recorderRef.current;
       if (rec && rec.state !== "inactive") rec.stop();
       else stopStream();
@@ -141,7 +170,9 @@ export function ExamRunner() {
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       const attachments = files.map((f) => ({ url: URL.createObjectURL(f), name: f.name, kind: attachmentKind(f) ?? ("image" as const) }));
       urlsRef.current = attachments.map((a) => a.url);
-      saveExamPrefs(setup.mode, setup.times.planMin, setup.autoStop);
+      saveExamPrefs(setup.mode, setup.times.planMin, setup.autoStop, setup.readAloud);
+      const readAloud = setup.mode === "interview" && setup.readAloud && Boolean(split.instant);
+      if (readAloud) void loadVoices(); // 음성 목록을 미리 불러 둠
 
       try {
         audioRef.current ??= new AudioContext();
@@ -165,6 +196,7 @@ export function ExamRunner() {
         times: setup.times,
         autoStop: setup.autoStop,
         limitSec: recordLimitSec(setup.mode, setup.times).sec,
+        readAloud,
       };
       runRef.current = next;
       revealedRef.current = null;
@@ -251,11 +283,59 @@ export function ExamRunner() {
     revealedRef.current = (Date.now() - recStartedAt) / 1000;
     setRevealedAtSec(revealedRef.current);
     beep(audioRef.current, 660, 220, 3);
+    // 알림음이 끝난 뒤 읽기 시작
+    if (runRef.current?.readAloud) setTimeout(() => void speakInstant(), 900);
+  }
+
+  /**
+   * 즉답형을 한국어 음성으로 읽기. 읽는 동안 녹화의 마이크만 꺼서(영상은 계속)
+   * AI가 읽어 준 목소리를 수험생 답변으로 받아 적지 않게 함. 끝나거나 멈추면 다시 켬.
+   */
+  async function speakInstant() {
+    const r = runRef.current;
+    const rec = recorderRef.current;
+    if (!r?.instant || !rec || rec.state !== "recording") return;
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+      setSpeechNote("이 브라우저는 소리로 읽기를 지원하지 않아요. 화면의 문항을 보고 답해 주세요.");
+      return;
+    }
+    const voice = pickKoreanVoice(await loadVoices());
+    if (!voice) {
+      setSpeechNote("이 컴퓨터에 한국어 음성이 없어 소리로 읽지 못했어요. 화면의 문항을 보고 답해 주세요.");
+      return;
+    }
+    stopSpeech();
+    const text = speechText(r.instant);
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = 0.95;
+    const tracks = streamRef.current?.getAudioTracks() ?? [];
+    const finish = () => {
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
+      tracks.forEach((t) => (t.enabled = true));
+      setReading(false);
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    tracks.forEach((t) => (t.enabled = false));
+    // 끝 알림이 오지 않는 경우에도 마이크가 꺼진 채로 남지 않게 (글자 수로 넉넉히 잡은 시간 뒤 다시 켬)
+    speechTimerRef.current = setTimeout(() => {
+      synth.cancel();
+      finish();
+    }, 4000 + text.length * 250);
+    setSpeechNote(null);
+    setReading(true);
+    synth.speak(u);
   }
 
   async function finalize(recorder: MediaRecorder, startedAt: number) {
     const durationSec = Math.min(MAX_VIDEO_SECONDS, (Date.now() - startedAt) / 1000);
     const settings = streamRef.current?.getVideoTracks()[0]?.getSettings();
+    stopSpeech();
+    setReading(false);
     recorderRef.current = null;
     stopStream();
     releaseWake();
@@ -289,6 +369,8 @@ export function ExamRunner() {
   }
 
   function quit() {
+    stopSpeech();
+    setReading(false);
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
       rec.onstop = null;
@@ -501,10 +583,30 @@ export function ExamRunner() {
           <div aria-live="assertive">
             {revealed && (
               <section className="animate-[pulse_1s_ease-in-out_2] rounded-2xl border-2 border-amber-400 bg-amber-50 p-4" aria-label="즉답형 문항">
-                <h2 className="flex items-center gap-1.5 text-sm font-bold text-amber-900">
-                  <Bell className="size-4" aria-hidden /> 즉답형 문항
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="flex items-center gap-1.5 text-sm font-bold text-amber-900">
+                    <Bell className="size-4" aria-hidden /> 즉답형 문항
+                  </h2>
+                  {run.readAloud && phase === "recording" && (
+                    <span className="ml-auto flex items-center gap-2">
+                      {reading && (
+                        <span className="flex items-center gap-1 text-xs font-medium text-amber-800" role="status">
+                          <Volume2 className="size-3.5 animate-pulse" aria-hidden /> 읽는 중 · 녹화 소리 잠시 꺼짐
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void speakInstant()}
+                        disabled={reading}
+                        className="flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <Volume2 className="size-3.5" aria-hidden /> 다시 듣기
+                      </button>
+                    </span>
+                  )}
+                </div>
                 <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-slate-900">{run.instant}</p>
+                {speechNote && <p className="mt-2 text-xs text-amber-800">{speechNote}</p>}
               </section>
             )}
           </div>

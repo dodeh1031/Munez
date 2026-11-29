@@ -20,6 +20,8 @@ export interface ExamSetupResult {
   choice: ExamChoice;
   times: ExamTimes;
   autoStop: boolean;
+  /** 심층면접: 즉답형을 소리로 읽어 주기 */
+  readAloud: boolean;
 }
 
 const RANDOM = "__random";
@@ -91,6 +93,7 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
   const [pick, setPick] = useState<string>(RANDOM);
   const [times, setTimes] = useState<ExamTimes>(() => initialTimes(sessionMode, null, prefs.planMin[sessionMode] ?? null));
   const [autoStop, setAutoStop] = useState(prefs.autoStop);
+  const [readAloud, setReadAloud] = useState(prefs.readAloud);
   const selectId = useId();
 
   useEffect(() => {
@@ -118,7 +121,7 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
 
   function start() {
     const choice: ExamChoice = value === RANDOM ? { kind: "random" } : value === INPUT ? { kind: "input" } : { kind: "problem", id: value };
-    onStart({ mode, choice, times, autoStop });
+    onStart({ mode, choice, times, autoStop, readAloud });
   }
 
   return (
@@ -214,6 +217,19 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
           문항 글에서 <b>&lsquo;즉답형&rsquo;이 들어간 줄부터</b>는 구상 시간에 보여 주지 않고, 녹화 중 구상형 답변 시간이 끝나면(또는 &lsquo;즉답형
           보기&rsquo;를 누르면) 화면에 띄워요.
         </p>
+      )}
+
+      {mode === "interview" && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="mt-0.5 size-4 accent-indigo-600" />
+          <span>
+            <span className="font-medium text-slate-700">즉답형 문항을 소리로 읽어 주기</span>
+            <span className="block text-xs text-slate-500">
+              면접관처럼 이 컴퓨터의 한국어 음성으로 읽어 줘요(비용 없음). 읽는 몇 초 동안은 녹화 소리만 잠깐 꺼서, AI가 읽어 준 목소리를 내
+              답변으로 착각하지 않게 해요.
+            </span>
+          </span>
+        </label>
       )}
 
       <label className="flex items-start gap-2 text-sm">
