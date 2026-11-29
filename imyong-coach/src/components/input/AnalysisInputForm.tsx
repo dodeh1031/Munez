@@ -89,8 +89,18 @@ export function AnalysisInputForm() {
 
         <Card>
           <CardHeader step={3} title="연습 영상" description="파일을 올리거나 웹캠으로 바로 녹화하세요." />
-          <div className="p-5">
+          <div className="space-y-3 p-5">
             <VideoInput />
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <Timer className="size-3.5 shrink-0 text-indigo-500" aria-hidden />
+              <span>
+                시험처럼 연습하려면{" "}
+                <Link href="/exam" className="font-medium text-indigo-700 hover:underline">
+                  실전 모드
+                </Link>
+                — 보관함 문제를 뽑아 구상 시간이 끝나면 자동으로 녹화돼요.
+              </span>
+            </p>
           </div>
         </Card>
       </div>

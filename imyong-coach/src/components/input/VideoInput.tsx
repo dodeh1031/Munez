@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { Camera, Upload } from "lucide-react";
-import type { VideoSource } from "@/lib/store";
+import { useSessionStore, type VideoSource } from "@/lib/store";
 import { VideoDropzone } from "@/components/input/VideoDropzone";
 import { WebcamRecorder } from "@/components/input/WebcamRecorder";
 
@@ -13,7 +13,14 @@ const TABS: { id: VideoSource; label: string; icon: typeof Upload }[] = [
 ];
 
 export function VideoInput() {
-  const [tab, setTab] = useState<VideoSource>("upload");
+  // 영상이 다른 곳(실전 모드 등)에서 들어오면 그 방식의 탭으로 (영상을 지울 때는 탭 그대로)
+  const source = useSessionStore((s) => s.video?.source ?? null);
+  const [tab, setTab] = useState<VideoSource>(source ?? "upload");
+  const [prevSource, setPrevSource] = useState(source);
+  if (source !== prevSource) {
+    setPrevSource(source);
+    if (source) setTab(source);
+  }
 
   return (
     <div className="space-y-4">
