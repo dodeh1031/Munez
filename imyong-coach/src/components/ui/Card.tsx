@@ -1,9 +1,9 @@
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Card({ className, children, id }: { className?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className={clsx("rounded-2xl border border-slate-200 bg-white shadow-sm", className)}>
+    <section id={id} className={clsx("rounded-2xl border border-slate-200 bg-white shadow-sm", className)}>
       {children}
     </section>
   );

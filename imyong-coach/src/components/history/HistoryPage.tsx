@@ -19,7 +19,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
 import { Delta } from "@/components/history/Delta";
 import { PracticePlanCard } from "@/components/history/PracticePlanCard";
-import { FolderSyncCard } from "@/components/history/FolderSyncCard";
+import { FolderSyncCard, FolderSyncHint } from "@/components/history/FolderSyncCard";
 import { ScoreTrendChart, Sparkline } from "@/components/history/ScoreTrendChart";
 import { StorageCard, useVideoSizes } from "@/components/history/StorageCard";
 import { MODE_META } from "@/lib/constants";
@@ -167,10 +167,7 @@ export function HistoryPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">분석 기록</h1>
-          <p className="mt-2 text-slate-600">
-            이 컴퓨터의 브라우저에 저장된 분석 결과입니다. 학교·집 컴퓨터 사이에서는 아래 폴더 동기화나 JSON 백업으로
-            옮길 수 있어요.
-          </p>
+          <p className="mt-2 text-slate-600">이 컴퓨터에 저장된 분석 결과와 다음 연습 계획이에요.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input
@@ -204,7 +201,7 @@ export function HistoryPage() {
         </div>
       </div>
 
-      <FolderSyncCard />
+      <FolderSyncHint />
 
       {notice && (
         <p
@@ -316,9 +313,10 @@ export function HistoryPage() {
                     </div>
                   </Card>
 
-                  <Card>
+                  {/* 옆 그래프 카드와 높이를 맞추고, 남는 높이는 영역 줄 사이에 고르게 나눔 */}
+                  <Card className="flex flex-col">
                     <CardHeader title="영역별 변화" description={`영역 점수(${SCORE_MAX}점 만점) · 첫 회 → 최근`} />
-                    <table className="w-full text-sm">
+                    <table className="w-full flex-1 text-sm">
                       <thead className="sr-only">
                         <tr>
                           <th>영역</th>
@@ -372,7 +370,8 @@ export function HistoryPage() {
                       return (
                         <li key={record.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
                           <span className="w-10 shrink-0 text-sm font-semibold text-slate-400">{round}회</span>
-                          <div className="min-w-0 flex-1">
+                          {/* 최소 폭: 휴대폰에서 날짜·정보가 한 단어씩 세로로 쌓이지 않고 점수·버튼이 아래 줄로 */}
+                          <div className="min-w-[12rem] flex-1">
                             <p className="truncate font-medium">{record.title}</p>
                             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                               <span>{fmtDate(record.createdAt)}</span>
@@ -456,9 +455,17 @@ export function HistoryPage() {
               </>
             )}
           </div>
+        </div>
+      )}
 
-          <StorageCard records={records} sizes={sizes} />
-
+      {/* 관리: 동기화 · 저장 공간 · 비용 (매일 보는 내용 아래로) */}
+      <section aria-labelledby="history-manage" className="mt-10 space-y-4">
+        <h2 id="history-manage" className="text-sm font-semibold text-slate-500">
+          백업 · 동기화 · 저장 공간
+        </h2>
+        <FolderSyncCard />
+        {records.length > 0 && <StorageCard records={records} sizes={sizes} />}
+        {records.length > 0 && (
           <div className="space-y-1 text-xs text-slate-500">
             {monthly.count > 0 && (
               <p title={COST_NOTE}>
@@ -472,8 +479,8 @@ export function HistoryPage() {
               동기화를 켜 두거나 가끔 &lsquo;전체 백업&rsquo;을 해 두세요.
             </p>
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }

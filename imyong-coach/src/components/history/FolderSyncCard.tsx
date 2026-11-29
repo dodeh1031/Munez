@@ -34,7 +34,7 @@ export function FolderSyncCard() {
   const syncing = status === "syncing";
 
   return (
-    <Card className="mb-6">
+    <Card id="folder-sync" className="scroll-mt-20">
       <div className="flex flex-wrap items-start gap-4 px-5 py-4">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
           <FolderSync className="size-5" aria-hidden />
@@ -138,4 +138,43 @@ export function FolderSyncCard() {
       </div>
     </Card>
   );
+}
+
+/**
+ * 기록 화면 맨 위의 한 줄 안내 — 폴더 동기화 카드는 아래 '백업 · 동기화' 영역에 있고,
+ * 연결 전·다시 허용 필요·오류일 때만 여기서 알려 줌 (연결되어 잘 되면 머리글 표시로 충분)
+ */
+export function FolderSyncHint() {
+  const { status, error } = useFolderSync();
+  const link = (text: string) => (
+    <a href="#folder-sync" className="shrink-0 font-medium underline-offset-2 hover:underline">
+      {text} ↓
+    </a>
+  );
+  if (status === "disconnected") {
+    return (
+      <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+        <FolderSync className="size-4 shrink-0 text-indigo-500" aria-hidden />
+        <span>학교·집 컴퓨터를 함께 쓰면 드라이브 폴더를 연결해 두세요. 기록과 문제 보관함이 자동으로 맞춰져요.</span>
+        <span className="text-indigo-700">{link("폴더 연결하기")}</span>
+      </p>
+    );
+  }
+  if (status === "needs-permission" || status === "error") {
+    const bad = status === "error";
+    return (
+      <p
+        role="status"
+        className={clsx(
+          "mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-4 py-2.5 text-sm",
+          bad ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-900",
+        )}
+      >
+        <CloudAlert className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">{bad ? `폴더 동기화에 문제가 있어요${error ? `: ${error}` : ""}` : "폴더 동기화를 다시 허용해야 해요."}</span>
+        {link(bad ? "확인하기" : "허용하러 가기")}
+      </p>
+    );
+  }
+  return null;
 }
