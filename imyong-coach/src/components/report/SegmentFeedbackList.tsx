@@ -4,7 +4,9 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Clock, Lightbulb, MessageSquareQuote } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { ExemplarButton } from "@/components/report/ExemplarButton";
 import { PracticeButton } from "@/components/report/PracticeButton";
+import { exemplarFromSegment } from "@/lib/exemplars";
 import { TimestampButton } from "@/components/report/TimestampButton";
 import { segmentTarget } from "@/lib/practice/session";
 import { SENTIMENT_META } from "@/lib/constants";
@@ -127,7 +129,10 @@ export function SegmentFeedbackList({ segments, rubric }: { segments: SegmentFee
                     <p className="text-indigo-950">{seg.example}</p>
                   </div>
                 )}
-                {seg.sentiment !== "strength" && <PracticeButton target={segmentTarget(seg, rubric)} />}
+                <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
+                  {seg.sentiment !== "strength" && <PracticeButton target={segmentTarget(seg, rubric)} />}
+                  <ExemplarButton exemplar={exemplarFromSegment(seg)} mode={rubric.mode} />
+                </div>
               </div>
             </li>
           );

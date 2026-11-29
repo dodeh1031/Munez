@@ -65,7 +65,7 @@ export default async function run(t) {
   await tab("구간 피드백").click();
   const sameScene = visible(`section:has(h2:text("구간별 피드백")) ol > li:has(h3:text-is("${sceneTitle}"))`);
   t.ok((await sameScene.innerText()).includes("다시 연습 2회") && (await sameScene.innerText()).includes("개선됨"), "scene shows practice count + latest verdict");
-  const rec = (await localRecords(page)).at(-1);
+  const rec = (await localRecords(page)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
   t.ok(rec.practice?.length === 2 && rec.practice[1].verdict === "improved" && rec.practice[0].score === 3, "attempts stored on the record");
 
   t.step("6. 대체 발문에서도 다시 연습");

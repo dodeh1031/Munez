@@ -1,4 +1,5 @@
 import "server-only";
+import { exemplarPromptLines, type Exemplar } from "@/lib/exemplars";
 import { formatSeconds } from "@/lib/format";
 import { SCORE_SCALE, getRubric, type Rubric } from "@/lib/rubrics";
 import { DEMO_FLOW_CHECKLIST } from "@/lib/rubrics/demo";
@@ -156,6 +157,7 @@ export function buildUserPrompt(input: {
   timeLimits: TimeLimits | null;
   previous?: PreviousFeedback | null;
   requests?: string;
+  exemplars?: Exemplar[];
 }): string {
   const images = input.attachments?.images ?? 0;
   const pdfs = input.attachments?.pdfs ?? 0;
@@ -177,6 +179,7 @@ export function buildUserPrompt(input: {
     "",
     ...previousFeedbackLines(input.previous),
     ...requestLines(input.requests),
+    ...exemplarPromptLines(input.exemplars, input.mode),
     "위 영상을 채점표에 따라 평가해 JSON으로 답하세요.",
   ];
   return lines.filter((l) => l !== null).join("\n");

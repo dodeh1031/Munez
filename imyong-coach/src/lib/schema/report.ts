@@ -218,7 +218,15 @@ void _conceptKeysCheck;
 
 /* ───────────── 화면용 정적 스키마 · 타입 ───────────── */
 
-const rubricScoresSchema = z.record(z.string(), z.record(z.string(), criterionScoreSchema));
+/**
+ * 저장·화면용 점수: AI 응답은 1~5 정수지만, '점수 안정화'(두 번 채점 평균)를 켜면 2.5처럼 0.5 단위가 될 수 있음.
+ * runs에는 각 채점의 점수를 남김.
+ */
+const storedCriterionScoreSchema = criterionScoreSchema.extend({
+  score: z.number().min(1).max(5),
+  runs: z.array(z.number().min(1).max(5)).max(5).optional(),
+});
+const rubricScoresSchema = z.record(z.string(), z.record(z.string(), storedCriterionScoreSchema));
 /** scores[영역 id][세부 기준 id] */
 export type RubricScores = z.infer<typeof rubricScoresSchema>;
 
@@ -234,6 +242,13 @@ const reportBase = {
   alternatives: z.array(alternativeSchema),
   /** 지난 연습과 비교해 분석한 경우에만 */
   followUp: followUpSchema.optional(),
+  /** 점수 안정화로 여러 번 채점한 경우: 채점 횟수와 판단이 크게(2점 이상) 갈린 기준 */
+  consistency: z
+    .object({
+      runs: z.number().int().min(1).max(5),
+      spread: z.array(z.object({ key: z.string(), scores: z.array(z.number()) })).max(60),
+    })
+    .optional(),
 };
 
 export const demoReportSchema = z.object({

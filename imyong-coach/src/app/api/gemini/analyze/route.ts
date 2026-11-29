@@ -33,7 +33,8 @@ import {
 import { formatBytes } from "@/lib/format";
 import { SAMPLE_REPORTS } from "@/lib/mock/sampleReport";
 import { getRubric } from "@/lib/rubrics";
-import { buildResponseSchema } from "@/lib/schema/report";
+import { buildResponseSchema, type AnalysisReport } from "@/lib/schema/report";
+import { mergeRuns } from "@/lib/consistency";
 
 /**
  * POST /api/gemini/analyze  (multipart: payload(JSON), image?(문제지))
@@ -99,6 +100,7 @@ export async function POST(request: Request) {
           timeLimits: payload.timeLimits,
           previous,
           requests: payload.customInstructions ?? "",
+          exemplars: payload.exemplars,
         }),
       });
 
@@ -121,7 +123,12 @@ export async function POST(request: Request) {
       };
       const baseRequest = { model, contents: [createUserContent(parts)] };
 
-      const waitingMessage = "AI가 영상을 보고 채점하는 중… (영상 길이·모델에 따라 1~5분)";
+      const repeat = payload.repeat === 2 ? 2 : 1;
+      const pl = payload;
+      const waitingMessage =
+        repeat === 2
+          ? "AI가 영상을 두 번 채점하는 중… (점수 안정화 · 영상 길이·모델에 따라 1~5분)"
+          : "AI가 영상을 보고 채점하는 중… (영상 길이·모델에 따라 1~5분)";
       send({ type: "status", message: waitingMessage });
       /** 서버 혼잡(5xx)·분당 한도(429)·연결 끊김이면 잠시 뒤 자동으로 다시 요청 */
       const retrying = <T,>(fn: () => Promise<T>) =>
@@ -152,54 +159,84 @@ export async function POST(request: Request) {
           return await ai.models.generateContentStream({ ...baseRequest, config: rest });
         }
       };
-      let stream;
-      try {
-        stream = await retrying(() => openStream({ ...baseConfig, responseJsonSchema: jsonSchema }));
-      } catch (err) {
-        if (!isSchemaRejection(err)) throw err;
-        // 스키마가 너무 복잡하다고 거부되면, 스키마를 지시문에 넣고 JSON 모드로 다시 요청 (응답은 동일하게 검증)
-        console.warn("[api/gemini/analyze] responseJsonSchema rejected, falling back:", err);
-        schemaFallback = true;
-        send({ type: "status", message: "응답 형식을 지시문으로 전달해 다시 요청하는 중…" });
-        stream = await retrying(() =>
-          openStream({
-            ...baseConfig,
-            systemInstruction: `${systemInstruction}\n\n[응답 JSON 스키마 — 이 구조를 정확히 따르세요]\n${JSON.stringify(jsonSchema)}`,
-          }),
-        );
-      }
 
-      let text = "";
-      let usage: GenerateContentResponseUsageMetadata | undefined;
-      let finishReason: FinishReason | undefined;
-      let blockReason: string | undefined;
+      // 진행률: 채점을 두 번 하면 두 결과의 평균 글자 수
+      const charsByRun = Array.from({ length: repeat }, () => 0);
       let lastProgress = 0;
-      for await (const chunk of stream) {
-        if (signal.aborted) return;
-        const piece = chunk.text;
-        if (piece) {
-          text += piece;
-          if (Date.now() - lastProgress > 400) {
-            send({ type: "progress", chars: text.length });
-            lastProgress = Date.now();
-          }
+      const reportProgress = (run: number, chars: number, force = false) => {
+        charsByRun[run] = chars;
+        if (!force && Date.now() - lastProgress <= 400) return;
+        send({ type: "progress", chars: Math.round(charsByRun.reduce((a, b) => a + b, 0) / repeat) });
+        lastProgress = Date.now();
+      };
+
+      /** 한 번 채점 (스트리밍으로 받아 검증된 리포트로) */
+      const runOnce = async (run: number) => {
+        let stream;
+        try {
+          stream = await retrying(() => openStream({ ...baseConfig, responseJsonSchema: jsonSchema }));
+        } catch (err) {
+          if (!isSchemaRejection(err)) throw err;
+          // 스키마가 너무 복잡하다고 거부되면, 스키마를 지시문에 넣고 JSON 모드로 다시 요청 (응답은 동일하게 검증)
+          console.warn("[api/gemini/analyze] responseJsonSchema rejected, falling back:", err);
+          schemaFallback = true;
+          send({ type: "status", message: "응답 형식을 지시문으로 전달해 다시 요청하는 중…" });
+          stream = await retrying(() =>
+            openStream({
+              ...baseConfig,
+              systemInstruction: `${systemInstruction}\n\n[응답 JSON 스키마 — 이 구조를 정확히 따르세요]\n${JSON.stringify(jsonSchema)}`,
+            }),
+          );
         }
-        if (chunk.usageMetadata) usage = chunk.usageMetadata;
-        const reason = chunk.candidates?.[0]?.finishReason;
-        if (reason) finishReason = reason;
-        if (chunk.promptFeedback?.blockReason) blockReason = String(chunk.promptFeedback.blockReason);
-      }
-      send({ type: "progress", chars: text.length });
 
-      if (blockReason) throw new GeminiError("BLOCKED", `Gemini가 요청을 차단했습니다 (${blockReason}).`);
-      if (finishReason === FinishReason.MAX_TOKENS) {
-        throw new GeminiError("TRUNCATED", "AI 응답이 너무 길어 중간에 잘렸습니다. 다시 시도해 주세요.");
-      }
-      if (!text.trim()) {
-        throw new GeminiError("BAD_RESPONSE", `AI가 빈 응답을 보냈습니다${finishReason ? ` (${finishReason})` : ""}. 다시 시도해 주세요.`);
+        let text = "";
+        let usage: GenerateContentResponseUsageMetadata | undefined;
+        let finishReason: FinishReason | undefined;
+        let blockReason: string | undefined;
+        for await (const chunk of stream) {
+          if (signal.aborted) throw new DOMException("취소됨", "AbortError");
+          const piece = chunk.text;
+          if (piece) {
+            text += piece;
+            reportProgress(run, text.length);
+          }
+          if (chunk.usageMetadata) usage = chunk.usageMetadata;
+          const reason = chunk.candidates?.[0]?.finishReason;
+          if (reason) finishReason = reason;
+          if (chunk.promptFeedback?.blockReason) blockReason = String(chunk.promptFeedback.blockReason);
+        }
+        reportProgress(run, text.length, true);
+
+        if (blockReason) throw new GeminiError("BLOCKED", `Gemini가 요청을 차단했습니다 (${blockReason}).`);
+        if (finishReason === FinishReason.MAX_TOKENS) {
+          throw new GeminiError("TRUNCATED", "AI 응답이 너무 길어 중간에 잘렸습니다. 다시 시도해 주세요.");
+        }
+        if (!text.trim()) {
+          throw new GeminiError("BAD_RESPONSE", `AI가 빈 응답을 보냈습니다${finishReason ? ` (${finishReason})` : ""}. 다시 시도해 주세요.`);
+        }
+        return { report: toReport(parseModelJson(text), pl.mode, pl.durationSec, previous), usage: toUsage(usage) };
+      };
+
+      let report: AnalysisReport;
+      let usage: TokenUsage | null;
+      let runs = 1;
+      if (repeat === 1) {
+        ({ report, usage } = await runOnce(0));
+      } else {
+        // 점수 안정화: 같은 요청을 두 번 동시에 보내 점수를 평균 (한쪽이 실패하면 성공한 결과만)
+        const settled = await Promise.allSettled([runOnce(0), runOnce(1)]);
+        if (signal.aborted) return;
+        const ok = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        if (ok.length === 0) throw (settled[0] as PromiseRejectedResult).reason;
+        if (ok.length < settled.length) console.warn("[api/gemini/analyze] one of two runs failed:", settled.find((r) => r.status === "rejected"));
+        report = mergeRuns(
+          ok.map((o) => o.report),
+          getRubric(pl.mode),
+        );
+        usage = sumUsage(ok.map((o) => o.usage));
+        runs = ok.length;
       }
 
-      const report = toReport(parseModelJson(text), payload.mode, payload.durationSec, previous);
       send({
         type: "done",
         report,
@@ -207,8 +244,9 @@ export async function POST(request: Request) {
           model,
           mock: false,
           elapsedMs: Date.now() - started,
-          usage: toUsage(usage),
+          usage,
           schemaFallback,
+          ...(repeat === 2 ? { runs } : {}),
         },
       });
     } catch (err) {
@@ -234,6 +272,14 @@ function checkAttachments(files: File[]): string | null {
     return `첨부한 문제지가 모두 ${formatBytes(total)}로 너무 커요(합계 ${formatBytes(MAX_ATTACHMENT_TOTAL)} 이하). 일부를 빼거나 PDF 대신 필요한 쪽만 캡처해 올려 주세요.`;
   }
   return null;
+}
+
+/** 여러 번 채점한 토큰 사용량 합계 (비용 계산용) */
+function sumUsage(list: (TokenUsage | null)[]): TokenUsage | null {
+  const present = list.filter((u): u is TokenUsage => u !== null);
+  if (present.length === 0) return null;
+  const add = (k: keyof TokenUsage) => (present.some((u) => u[k] !== null) ? present.reduce((sum, u) => sum + (u[k] ?? 0), 0) : null);
+  return { prompt: add("prompt"), output: add("output"), thoughts: add("thoughts"), total: add("total") };
 }
 
 function toUsage(u: GenerateContentResponseUsageMetadata | undefined): TokenUsage | null {

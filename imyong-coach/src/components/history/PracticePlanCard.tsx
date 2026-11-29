@@ -111,7 +111,7 @@ export function PracticePlanCard({
                       <span className="flex gap-0.5" aria-label={`최근 점수 ${f.scores.filter((v) => v !== null).join(", ")}`}>
                         {f.scores.map((v, k) =>
                           v === null ? null : (
-                            <span key={k} className={clsx("grid size-5 place-items-center rounded text-[11px] font-semibold", SCORE_CLASS[v])}>
+                            <span key={k} className={clsx("grid size-5 place-items-center rounded text-[11px] font-semibold", SCORE_CLASS[Math.round(v)])}>
                               {v}
                             </span>
                           ),

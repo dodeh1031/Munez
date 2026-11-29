@@ -46,7 +46,14 @@ export function RubricTable({ rubric, scores }: { rubric: Rubric; scores: Rubric
                         </div>
                         <div className="shrink-0 pt-0.5">
                           {result ? (
-                            <ScorePips score={result.score} />
+                            <span className="flex flex-col items-end gap-0.5">
+                              <ScorePips score={result.score} />
+                              {result.runs && result.runs.length > 1 && (
+                                <span className="text-[11px] tabular-nums text-slate-400" title="점수 안정화: 각 채점의 점수">
+                                  {result.runs.length}회 채점: {result.runs.join(" · ")}
+                                </span>
+                              )}
+                            </span>
                           ) : (
                             <span className="text-xs text-slate-400" title="이 기준이 추가되기 전에 분석한 기록이에요">
                               기록 없음

@@ -245,7 +245,7 @@ export function CriterionTrendCard({
                               onBlur={() => setTip(null)}
                               aria-label={`${visibleRounds[ci]}회 ${row.label} ${v}점. 누르면 이 기록을 엽니다.`}
                               className="block h-8 w-full min-w-9 rounded font-semibold tabular-nums outline-none ring-indigo-500 ring-offset-1 hover:ring-2 focus-visible:ring-2"
-                              style={{ background: CELL[v]?.bg, color: CELL[v]?.text }}
+                              style={{ background: CELL[Math.round(v)]?.bg, color: CELL[Math.round(v)]?.text }}
                             >
                               {v}
                             </button>
@@ -275,7 +275,7 @@ export function CriterionTrendCard({
             <p className="flex items-center gap-1.5">
               <span
                 className="inline-block size-2.5 rounded-sm ring-1 ring-slate-300"
-                style={{ background: CELL[tip.row.values[tip.col] ?? 3]?.bg }}
+                style={{ background: CELL[Math.round(tip.row.values[tip.col] ?? 3)]?.bg }}
                 aria-hidden
               />
               <b className="text-sm text-slate-900">{tip.row.values[tip.col]}점</b>

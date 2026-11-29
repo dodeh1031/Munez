@@ -201,6 +201,7 @@ export function PipelineStatus() {
             <p className="font-semibold">{meta?.mock ? "모의 분석 완료 (실제 AI 분석 아님)" : "AI 분석 완료"}</p>
             <p className="mt-0.5 text-sm text-slate-600">
               {meta && !meta.mock && <>{modelLabel(meta.model)} · </>}
+              {meta?.runs && meta.runs > 1 && <>{meta.runs}회 채점 평균 · </>}
               {total !== null && <>총 {formatSeconds(total)}</>}
               {meta?.usage && (
                 <span className="text-slate-500">

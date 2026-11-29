@@ -1,6 +1,8 @@
 import { ArrowDown, LifeBuoy, Quote, Users, WandSparkles } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { ExemplarButton } from "@/components/report/ExemplarButton";
 import { PracticeButton } from "@/components/report/PracticeButton";
+import { exemplarFromAlternative } from "@/lib/exemplars";
 import { TimestampButton } from "@/components/report/TimestampButton";
 import { alternativeTarget } from "@/lib/practice/session";
 import { MODE_META } from "@/lib/constants";
@@ -84,7 +86,10 @@ export function AlternativeList({ alternatives, mode }: { alternatives: Alternat
                 </span>
               </p>
             )}
-            <PracticeButton target={alternativeTarget(alt, mode)} />
+            <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
+              <PracticeButton target={alternativeTarget(alt, mode)} />
+              <ExemplarButton exemplar={exemplarFromAlternative(alt)} mode={mode} />
+            </div>
           </li>
         ))}
       </ul>

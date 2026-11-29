@@ -167,4 +167,23 @@ export default async function run(t) {
   t.ok(built.week.analyses === 1 && built.week.practices === 1, "this week's counts (Mon start)");
   t.ok(built.checklist.some((c) => c.id === "focus:operation.questioning") && built.checklist.some((c) => c.id.startsWith("followup:")), `checklist: ${built.checklist.map((c) => c.id).join(", ")}`);
   t.ok(planLib.weekKey(now) === "2026-11-23" && planLib.buildPracticePlan([], getRubric("demo"), now) === null, "week key and empty history");
+
+  t.step("9. 점수 안정화 · 모범 피드백 예시");
+  const { mergeRuns } = await importApp("src/lib/consistency.ts");
+  const runA = structuredClone(demo);
+  const runB = structuredClone(demo);
+  runA.scores.operation.questioning.score = 2;
+  runB.scores.operation.questioning.score = 3;
+  runA.scores.operation.feedback.score = 2;
+  runB.scores.operation.feedback.score = 4;
+  const merged = mergeRuns([runA, runB], getRubric("demo"));
+  t.ok(merged.scores.operation.questioning.score === 2.5 && merged.scores.operation.questioning.runs.join() === "2,3", "average to 0.5 steps, runs kept");
+  t.ok(merged.scores.operation.feedback.score === 3 && merged.consistency.runs === 2 && merged.consistency.spread.some((x) => x.key === "operation.feedback"), "2-point disagreement listed in spread");
+  t.ok(merged.segments[0].title === runA.segments[0].title && mergeRuns([runA], getRubric("demo")).consistency === undefined, "text from first run; single run unchanged");
+  const ex = await importApp("src/lib/exemplars.ts");
+  const e1 = ex.exemplarFromSegment(demo.segments[0]);
+  const e2 = ex.exemplarFromAlternative(demo.alternatives[0]);
+  const exLines = ex.exemplarPromptLines([e1, e2], "demo").join("\n");
+  t.ok(exLines.includes("문체·구체성·깊이만 참고") && exLines.includes("예시 1 (구간 피드백)") && exLines.includes("예시 2 (대체 발문)"), "exemplar block with style-only instruction");
+  t.ok(ex.exemplarPromptLines([], "demo").length === 0 && ex.exemplarSchema.safeParse(e1).success && ex.exemplarSchema.safeParse(e2).success, "empty → no block; exemplars validate");
 }

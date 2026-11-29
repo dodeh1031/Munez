@@ -16,3 +16,22 @@ export function saveModelChoice(id: string) {
     /* 사생활 보호 모드 등 */
   }
 }
+
+/** 점수 안정화(두 번 채점해 평균) 켜짐 여부도 이 컴퓨터에 기억 */
+const STABILIZE_KEY = "imyong-coach:stabilize";
+
+export function loadStabilize(): boolean {
+  try {
+    return window.localStorage.getItem(STABILIZE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveStabilize(on: boolean) {
+  try {
+    window.localStorage.setItem(STABILIZE_KEY, on ? "1" : "0");
+  } catch {
+    /* 사생활 보호 모드 등 */
+  }
+}

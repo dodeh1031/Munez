@@ -7,6 +7,7 @@ import { CircleCheck, FileText, History, Sparkles, Timer, Video } from "lucide-r
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
 import { CustomRequestInput } from "@/components/input/CustomRequestInput";
+import { ExemplarManager } from "@/components/input/ExemplarManager";
 import { ModeToggle } from "@/components/input/ModeToggle";
 import { ModelPicker } from "@/components/input/ModelPicker";
 import { PlanBanner } from "@/components/input/PlanBanner";
@@ -39,7 +40,8 @@ export function AnalysisInputForm() {
       sameLimits(s.analyzedInput?.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       s.analyzedInput?.model === s.modelChoice &&
       s.analyzedInput?.compareWith === s.compareWith &&
-      s.analyzedInput?.requests === s.requests[s.mode].trim(),
+      s.analyzedInput?.requests === s.requests[s.mode].trim() &&
+      (s.analyzedInput?.repeat ?? 1) === (s.stabilize ? 2 : 1),
   );
 
   function handleStart() {
@@ -59,6 +61,9 @@ export function AnalysisInputForm() {
           </div>
           <div className="border-t border-slate-100 pt-4">
             <CustomRequestInput />
+          </div>
+          <div className="border-t border-slate-100 pt-4">
+            <ExemplarManager />
           </div>
         </div>
       </Card>

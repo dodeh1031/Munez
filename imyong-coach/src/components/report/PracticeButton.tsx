@@ -19,7 +19,7 @@ export function PracticeButton({ target }: { target: PracticeTarget }) {
   const last = attempts.at(-1);
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => {
@@ -40,6 +40,6 @@ export function PracticeButton({ target }: { target: PracticeTarget }) {
           </span>
         </span>
       )}
-    </div>
+    </span>
   );
 }

@@ -63,6 +63,8 @@ export interface AnalyzedInput {
   compareWith: string | null;
   /** 이번 분석에 붙인 선생님 요청 사항 */
   requests: string;
+  /** 채점 횟수 (점수 안정화를 켜면 2) */
+  repeat?: 1 | 2;
 }
 
 /** 기록 화면에서 연 저장된 분석 (현재 세션과 별개로 리포트 화면에 표시) */
@@ -132,6 +134,8 @@ interface SessionState {
   timeLimitsLoaded: boolean;
   /** 화면에서 고른 분석 모델 (null = 서버 기본값) */
   modelChoice: string | null;
+  /** 점수 안정화: 두 번 채점해 평균 (비용 약 2배) */
+  stabilize: boolean;
   /** 서버 설정 (기본 모델·선택지·API 키 설정 여부) */
   serverConfig: GeminiClientConfig | null;
   /** 피드백 반영 여부를 확인할 지난 기록 id (null = 비교 안 함) */
@@ -167,6 +171,7 @@ interface SessionState {
   removePromptFile: (id: string) => void;
   setTimeLimits: (patch: Partial<TimeLimits>, options?: { loaded?: boolean }) => void;
   setModelChoice: (model: string | null) => void;
+  setStabilize: (on: boolean) => void;
   setServerConfig: (config: GeminiClientConfig) => void;
   setCompareWith: (id: string | null, touched: boolean) => void;
   setRequest: (mode: EvalMode, text: string) => void;
@@ -196,6 +201,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   timeLimits: EMPTY_TIME_LIMITS,
   timeLimitsLoaded: false,
   modelChoice: null,
+  stabilize: false,
   serverConfig: null,
   compareWith: null,
   compareTouched: false,
@@ -219,6 +225,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   setPractice: (practice) => set({ practice }),
   setPromptText: (promptText) => set({ promptText }),
   setModelChoice: (modelChoice) => set({ modelChoice }),
+  setStabilize: (stabilize) => set({ stabilize }),
   setServerConfig: (serverConfig) => set({ serverConfig }),
   setCompareWith: (compareWith, compareTouched) => set({ compareWith, compareTouched }),
   setRequest: (mode, text) => set((s) => ({ requests: { ...s.requests, [mode]: text } })),

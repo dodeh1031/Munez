@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { evalModeSchema, type AnalysisReport } from "@/lib/schema/report";
+import { exemplarSchema } from "@/lib/exemplars";
 import { timeLimitsSchema } from "@/lib/timeLimits";
 
 /**
@@ -63,6 +64,8 @@ export interface AnalysisMeta {
   usage: TokenUsage | null;
   /** 스키마 강제가 거부되어 프롬프트 지시만으로 JSON을 받은 경우 */
   schemaFallback: boolean;
+  /** 점수 안정화로 채점한 횟수 (켜지 않았으면 없음) */
+  runs?: number;
 }
 
 export type ErrorEvent = {
@@ -97,6 +100,10 @@ export const analyzePayloadSchema = z.object({
   customInstructions: z.string().max(1000).optional().catch(""),
   /** 비교할 지난 연습 피드백 (없으면 null). 형식이 틀리면 비교 없이 분석 */
   previous: previousFeedbackSchema.nullable().optional().catch(null),
+  /** 선생님이 고른 모범 피드백 예시 (문체·깊이 참고용, 최대 3개) */
+  exemplars: z.array(exemplarSchema).max(3).optional().catch(undefined),
+  /** 점수 안정화: 2면 두 번 채점해 평균 */
+  repeat: z.union([z.literal(1), z.literal(2)]).optional().catch(1),
   /** 작업 번호 (있으면 창이 닫혀도 서버가 분석을 끝까지 하고 결과를 보관 — 다음에 열 때 복구) */
   jobId: z
     .string()
