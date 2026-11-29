@@ -35,7 +35,9 @@ export default async function run(t) {
   t.ok(Object.keys(demoSchema.properties.scores.properties.operation.properties).length === 10, "operation area has 10 criteria");
   t.ok(JSON.stringify(log.at(-1).payload.systemInstruction).includes("수업 흐름 점검"), "system instruction mentions flow checklist");
   const tabs = await visible('[role=tablist][aria-label="리포트 항목"] [role=tab]').allInnerTexts();
-  t.ok(tabs[1].startsWith("수업 흐름"), `tab order: ${tabs.join(" | ")}`);
+  t.ok(tabs[1].startsWith("구간 피드백") && tabs.some((x) => x.startsWith("수업 흐름")), `tab order: ${tabs.join(" | ")}`);
+  t.ok((await tab("수업 흐름").getAttribute("data-group")) === "more", "수업 흐름 sits in the '자세히' group");
+  await visible('[role=tablist][aria-label="리포트 항목"]').screenshot({ path: t.shot("report-tabs.png") });
   await tab("수업 흐름").click();
   const flow = visible('section:has(h2:text("수업 흐름 점검"))');
   const head = await flow.locator("p").first().innerText();

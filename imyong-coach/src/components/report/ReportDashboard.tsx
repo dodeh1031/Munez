@@ -451,27 +451,28 @@ function ReportTabs({
   const followUpTab: TabItem<TabId>[] = report.followUp
     ? [{ id: "followUp", label: "지난 피드백", count: report.followUp.items.length }]
     : [];
+  // 자주 보는 탭을 앞에, 자세한 점검 탭은 '자세히' 뒤에 작게 (모두 같은 탭 목록)
   const modeTabs: TabItem<TabId>[] =
     report.mode === "demo"
       ? [
           { id: "overview", label: "종합" },
-          ...(report.flowChecklist ? [{ id: "flow" as const, label: "수업 흐름" }] : []),
-          { id: "rubric", label: "채점표" },
           { id: "segments", label: "구간 피드백", count: report.segments.length },
           { id: "alternatives", label: altLabel, count: report.alternatives.length },
-          { id: "speech", label: "말하기" },
+          { id: "rubric", label: "채점표" },
           { id: "self", label: selfDone ? "자기 채점 ✓" : "자기 채점" },
+          ...(report.flowChecklist ? [{ id: "flow" as const, label: "수업 흐름", group: "more" as const }] : []),
+          { id: "speech", label: "말하기", group: "more" },
         ]
       : [
           { id: "overview", label: "종합" },
           { id: "questions", label: "문항별", count: report.questions.length },
-          { id: "studyForm", label: "스터디 양식" },
-          { id: "rubric", label: "채점표" },
           { id: "segments", label: "구간 피드백", count: report.segments.length },
           { id: "alternatives", label: altLabel, count: report.alternatives.length },
-          { id: "speech", label: "말하기" },
-          { id: "checklist", label: "자기점검표" },
+          { id: "rubric", label: "채점표" },
           { id: "self", label: selfDone ? "자기 채점 ✓" : "자기 채점" },
+          { id: "studyForm", label: "스터디 양식", group: "more" },
+          { id: "checklist", label: "자기점검표", group: "more" },
+          { id: "speech", label: "말하기", group: "more" },
         ];
   // '지난 피드백' 탭은 종합 바로 다음
   const tabs = [modeTabs[0], ...followUpTab, ...modeTabs.slice(1)];

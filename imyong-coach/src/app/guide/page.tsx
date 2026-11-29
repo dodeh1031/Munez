@@ -59,7 +59,8 @@ const FLOW: { title: string; body: React.ReactNode }[] = [
       <>
         <b>종합</b> 탭의 &lsquo;다음 연습에서 집중할 점&rsquo;부터 보세요. 장면별 자세한 내용은 <b>구간 피드백</b>과{" "}
         <b>대체 발문(답변)</b>에 있어요. 마음에 드는 피드백은 <Star className="inline size-3.5 text-amber-500" aria-hidden />{" "}
-        <b>모범 예시로 저장</b>하면 다음 분석부터 AI가 그 문체·깊이를 참고해요.
+        <b>모범 예시로 저장</b>하면 다음 분석부터 AI가 그 문체·깊이를 참고해요. 수업 흐름·말하기·스터디 양식 같은 자세한 점검은 탭 줄 끝{" "}
+        <b>자세히</b> 뒤에 있어요.
       </>
     ),
   },
