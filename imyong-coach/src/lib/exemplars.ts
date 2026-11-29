@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { create } from "zustand";
 import type { Alternative, EvalMode, SegmentFeedback } from "@/lib/schema/report";
+import { touchSetting } from "@/lib/settingsMeta";
 
 /**
  * 모범 피드백 예시: 리포트에서 선생님이 "이런 피드백이 좋다"고 고른 장면 피드백·대체 표현.
@@ -135,6 +136,8 @@ interface ExemplarState {
   toggle: (mode: EvalMode, e: Exemplar) => boolean;
   remove: (mode: EvalMode, id: string) => void;
   setOn: (mode: EvalMode, on: boolean) => void;
+  /** 다른 컴퓨터의 설정으로 바꿈 (동기화·불러오기, 고친 시각은 부른 쪽에서) */
+  replace: (mode: EvalMode, items: Exemplar[], on: boolean) => void;
 }
 
 export const useExemplarStore = create<ExemplarState>()((set, get) => ({
@@ -159,12 +162,14 @@ export const useExemplarStore = create<ExemplarState>()((set, get) => ({
     const next = exists ? cur.filter((x) => x.id !== e.id) : [...cur, e];
     write(listKey(mode), next);
     set((st) => ({ byMode: { ...st.byMode, [mode]: next } }));
+    touchSetting(`exemplars.${mode}`);
     return true;
   },
   remove: (mode, id) => {
     const next = get().byMode[mode].filter((x) => x.id !== id);
     write(listKey(mode), next);
     set((st) => ({ byMode: { ...st.byMode, [mode]: next } }));
+    touchSetting(`exemplars.${mode}`);
   },
   setOn: (mode, on) => {
     try {
@@ -173,6 +178,18 @@ export const useExemplarStore = create<ExemplarState>()((set, get) => ({
       /* 무시 */
     }
     set((st) => ({ on: { ...st.on, [mode]: on } }));
+    touchSetting(`exemplars.${mode}`);
+  },
+  replace: (mode, items, on) => {
+    get().load();
+    const list = items.slice(0, EXEMPLAR_MAX);
+    write(listKey(mode), list);
+    try {
+      localStorage.setItem(onKey(mode), on ? "1" : "0");
+    } catch {
+      /* 무시 */
+    }
+    set((st) => ({ byMode: { ...st.byMode, [mode]: list }, on: { ...st.on, [mode]: on } }));
   },
 }));
 

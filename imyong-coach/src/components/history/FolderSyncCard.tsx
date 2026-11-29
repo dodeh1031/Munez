@@ -15,6 +15,7 @@ import {
   useFolderSync,
 } from "@/lib/history/folderSync";
 import { PROBLEMS_FILE_NAME, PROBLEM_FILES_DIR } from "@/lib/problems/folderSync";
+import { SETTINGS_FILE_NAME } from "@/lib/settingsSync";
 
 const btn = "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
 const primary = clsx(btn, "bg-indigo-600 font-semibold text-white hover:bg-indigo-700");
@@ -56,8 +57,8 @@ export function FolderSyncCard() {
                 연결하면 양쪽 기록이 합쳐져요.
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                드라이브 앱이 없으면 USB 같은 다른 폴더도 연결할 수 있어요. 영상은 옮기지 않고 리포트·점수·자기 채점과
-                문제 보관함(문제지 포함)을 옮겨요.
+                드라이브 앱이 없으면 USB 같은 다른 폴더도 연결할 수 있어요. 영상은 옮기지 않고 리포트·점수·자기 채점,
+                문제 보관함(문제지 포함), AI 요청 사항·모범 피드백 예시를 옮겨요.
               </p>
             </>
           )}
@@ -89,8 +90,8 @@ export function FolderSyncCard() {
                 </p>
               ) : null}
               <p className="text-xs text-slate-500">
-                분석 저장·자기 채점·삭제·문제 보관 뒤에 자동으로 맞춰요. 폴더 안 파일: {SYNC_FILE_NAME}, {PROBLEMS_FILE_NAME},{" "}
-                {PROBLEM_FILES_DIR} 폴더
+                분석 저장·자기 채점·삭제·문제 보관·설정 변경 뒤에 자동으로 맞춰요. 폴더 안 파일: {SYNC_FILE_NAME}, {PROBLEMS_FILE_NAME},{" "}
+                {SETTINGS_FILE_NAME}, {PROBLEM_FILES_DIR} 폴더
               </p>
             </div>
           )}

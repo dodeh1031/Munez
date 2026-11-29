@@ -186,4 +186,18 @@ export default async function run(t) {
   const exLines = ex.exemplarPromptLines([e1, e2], "demo").join("\n");
   t.ok(exLines.includes("문체·구체성·깊이만 참고") && exLines.includes("예시 1 (구간 피드백)") && exLines.includes("예시 2 (대체 발문)"), "exemplar block with style-only instruction");
   t.ok(ex.exemplarPromptLines([], "demo").length === 0 && ex.exemplarSchema.safeParse(e1).success && ex.exemplarSchema.safeParse(e2).success, "empty → no block; exemplars validate");
+
+  t.step("10. 설정 합치기 (요청 사항·모범 예시, 항목마다 최근 것)");
+  const ss = await importApp("src/lib/settingsSync.ts");
+  const mkSettings = (reqText, reqAt, exAt) =>
+    ss.parseSettings({
+      requests: { demo: { text: reqText, updatedAt: reqAt }, interview: { text: "", updatedAt: null } },
+      exemplars: { demo: { items: [e1], on: true, updatedAt: exAt }, interview: { items: [{ bad: 1 }], on: false, updatedAt: null } },
+    });
+  const localS = mkSettings("학교 요청", "2026-11-20T00:00:00.000Z", "2026-11-25T00:00:00.000Z");
+  const homeS = mkSettings("집 요청", "2026-11-22T00:00:00.000Z", "2026-11-21T00:00:00.000Z");
+  const { merged: ms, localChanged } = ss.mergeSettings(localS, homeS);
+  t.ok(ms.requests.demo.text === "집 요청" && ms.exemplars.demo.updatedAt === "2026-11-25T00:00:00.000Z" && localChanged, "newer request from home, newer exemplars kept locally");
+  t.ok(homeS.exemplars.interview.items.length === 0 && homeS.exemplars.interview.on === false, "invalid exemplar dropped on parse");
+  t.ok(!ss.mergeSettings(localS, localS).localChanged && ss.settingsSignature(localS) !== ss.settingsSignature(homeS), "same → no change; signature differs by times");
 }

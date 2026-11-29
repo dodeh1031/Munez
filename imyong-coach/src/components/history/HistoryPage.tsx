@@ -24,6 +24,7 @@ import { ScoreTrendChart, Sparkline } from "@/components/history/ScoreTrendChart
 import { StorageCard, useVideoSizes } from "@/components/history/StorageCard";
 import { MODE_META } from "@/lib/constants";
 import { formatBytes, formatSeconds } from "@/lib/format";
+import { downloadFullBackup, importBackupExtras } from "@/lib/backup";
 import { downloadHistoryFile, parseHistoryFile } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
 import type { HistoryRecord } from "@/lib/history/types";
@@ -126,19 +127,36 @@ export function HistoryPage() {
 
   async function handleImport(file: File) {
     try {
-      const imported = parseHistoryFile(await file.text());
-      const { added, updated, unchanged } = await useHistoryStore.getState().importRecords(imported);
-      const parts = [
-        added && `새 기록 ${added}개를 불러왔어요`,
-        updated && `${updated}개는 더 최근에 고친 내용(자기 채점 등)으로 바꿨어요`,
-      ].filter(Boolean);
-      setNotice({
-        tone: "ok",
-        text: parts.length
+      const text = await file.text();
+      let recordsText: string | null = null;
+      let recordsError: unknown = null;
+      let lastMode: EvalMode | null = null;
+      try {
+        const imported = parseHistoryFile(text);
+        const { added, updated, unchanged } = await useHistoryStore.getState().importRecords(imported);
+        const parts = [
+          added && `새 기록 ${added}개를 불러왔어요`,
+          updated && `${updated}개는 더 최근에 고친 내용(자기 채점 등)으로 바꿨어요`,
+        ].filter(Boolean);
+        recordsText = parts.length
           ? `${parts.join(", ")}${unchanged ? ` (이미 같은 ${unchanged}개는 그대로)` : ""}. 가져온 기록에는 영상이 포함되지 않아요.`
-          : `새로 불러올 내용이 없어요. 파일의 기록 ${unchanged}개가 이미 이 컴퓨터에 같거나 더 최근 상태로 있어요.`,
-      });
-      if (added + updated > 0) setModeChoice(imported.at(-1)?.mode ?? null);
+          : `새로 불러올 내용이 없어요. 파일의 기록 ${unchanged}개가 이미 이 컴퓨터에 같거나 더 최근 상태로 있어요.`;
+        if (added + updated > 0) lastMode = imported.at(-1)?.mode ?? null;
+      } catch (err) {
+        recordsError = err;
+      }
+      // 전체 백업이면 문제 보관함·설정도 (예전 백업 파일에는 없음)
+      const extras = await importBackupExtras(text).catch(() => null);
+      const extraParts = [
+        extras && extras.problemsAdded + extras.problemsUpdated > 0 && `문제 보관함 ${extras.problemsAdded + extras.problemsUpdated}개`,
+        extras?.settingsUpdated && "AI 요청 사항·모범 예시",
+      ].filter(Boolean);
+      const extraText = extraParts.length
+        ? ` ${extraParts.join(", ")}도 반영했어요.${extras?.problemsSkipped ? ` (문제지 파일이 빠진 문제 ${extras.problemsSkipped}개는 건너뜀)` : ""}`
+        : "";
+      if (recordsError && !extraText) throw recordsError;
+      setNotice({ tone: "ok", text: `${recordsText ?? "기록은 없었어요."}${extraText}` });
+      if (lastMode) setModeChoice(lastMode);
     } catch (err) {
       setNotice({ tone: "error", text: err instanceof Error ? err.message : String(err) });
     }
@@ -177,7 +195,8 @@ export function HistoryPage() {
           <button
             type="button"
             disabled={records.length === 0}
-            onClick={() => downloadHistoryFile(records, "imyong-history")}
+            onClick={() => void downloadFullBackup(records)}
+            title="분석 기록 + 문제 보관함(문제지 포함) + AI 요청 사항·모범 예시를 한 파일로"
             className="flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="size-4" aria-hidden /> 전체 백업 ({records.length})

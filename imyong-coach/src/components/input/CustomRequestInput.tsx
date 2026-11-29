@@ -4,6 +4,7 @@ import { useEffect, useId } from "react";
 import { MessageSquarePlus, Plus } from "lucide-react";
 import { MODE_META } from "@/lib/constants";
 import { REQUEST_CHIPS, REQUEST_MAX, loadRequests, saveRequest } from "@/lib/requests";
+import { touchSetting } from "@/lib/settingsMeta";
 import { useSessionStore } from "@/lib/store";
 
 /** AI에게 추가로 요청할 점 (모드별로 이 컴퓨터에 기억, 분석마다 지시문에 덧붙음) */
@@ -23,6 +24,7 @@ export function CustomRequestInput() {
     const next = value.slice(0, REQUEST_MAX);
     setRequest(mode, next);
     saveRequest(mode, next);
+    touchSetting(`requests.${mode}`);
   };
   const add = (chip: string) => {
     if (text.includes(chip)) return;

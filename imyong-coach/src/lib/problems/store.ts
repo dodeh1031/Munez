@@ -31,6 +31,8 @@ interface ProblemsState {
   remove: (id: string) => Promise<void>;
   /** 폴더 동기화 결과 반영 (동기화 신호는 보내지 않음) */
   applyMerge: (plan: Pick<ProblemMergePlan, "add" | "update" | "remove">, files: Map<string, Blob>) => Promise<void>;
+  /** 백업 파일에서 불러옴 (다른 컴퓨터에도 전달되도록 동기화 신호를 보냄) */
+  importMerge: (plan: Pick<ProblemMergePlan, "add" | "update" | "remove">, files: Map<string, Blob>) => Promise<void>;
   /** 저장해 둔 첨부 파일 다시 만들기 (빠진 파일이 있으면 그 수도 알려 줌) */
   filesOf: (problem: Problem) => Promise<{ files: File[]; missing: number }>;
 }
@@ -110,6 +112,11 @@ export const useProblemsStore = create<ProblemsState>()((set, get) => {
       await db.applyProblemChanges(changed, plan.remove, files);
       const drop = new Set([...plan.remove, ...changed.map((p) => p.id)]);
       set((s) => ({ problems: [...s.problems.filter((p) => !drop.has(p.id)), ...changed] }));
+    },
+
+    importMerge: async (plan, files) => {
+      await get().applyMerge(plan, files);
+      set((s) => ({ localRevision: s.localRevision + 1 }));
     },
 
     filesOf: async (problem) => {
