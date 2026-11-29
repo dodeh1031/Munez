@@ -14,7 +14,7 @@ npm run e2e -- --no-build      # 빌드 확인 건너뛰기
 
 1. 테스트 파일 준비 — 40초 영상·큰 사진·PDF 등을 `e2e/.assets/`에 만듭니다(처음 한 번, **ffmpeg 필요**).
 2. 소스가 바뀌었으면 실사용 모드로 빌드합니다(`scripts/build-stamp.mjs`로 판단).
-3. 가짜 Gemini(3999번)와 `next start`(3100번, `127.0.0.1`)를 켭니다. 포트는 `E2E_FAKE_PORT`·`E2E_APP_PORT`로 바꿀 수 있습니다.
+3. 가짜 Gemini(3999번, 새 버전 확인용 가짜 GitHub 포함)와 `next start`(3100번, `127.0.0.1`)를 켭니다. 포트는 `E2E_FAKE_PORT`·`E2E_APP_PORT`로 바꿀 수 있습니다.
 4. `specs/*.mjs`를 이름 순서대로 실행하고 결과를 보여 줍니다. 스크린샷·PDF·서버 로그는 `e2e/.output/`에 남습니다.
 
 필요한 것: Node 20 이상, Playwright + Chromium(Claude 클라우드 환경에는 미리 설치됨. 내 컴퓨터라면 `npm i -D playwright && npx playwright install chromium`), ffmpeg.
@@ -43,6 +43,7 @@ npm run e2e -- --no-build      # 빌드 확인 건너뛰기
 | `17-plan` | 다음 연습 계획(집중할 기준·지난 피드백·더 연습할 장면·체크리스트 저장·계획에서 다시 연습·입력 화면 요약) |
 | `18-quality` | 모범 피드백 예시(고르기·최대 3개·지시문에 포함·끄기), 점수 안정화(두 번 채점·평균·반 점·갈린 기준) |
 | `19-sync-extras` | 요청 사항·모범 예시 폴더 동기화(학교→집, 최근 것 우선), 전체 백업에 문제 보관함(문제지)·설정 포함·불러오기 |
+| `20-update` | 새 버전 알림(가짜 GitHub 커밋 날짜로 확인·표시·나중에 숨김) |
 
 ## 점검 추가하기
 

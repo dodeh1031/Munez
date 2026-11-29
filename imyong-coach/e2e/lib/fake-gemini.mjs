@@ -53,6 +53,7 @@ export async function startFakeGemini(port) {
   let mode = "ok";
   let rejectedOnce = false;
   let fileGets = 0;
+  let githubDate = "2020-01-01T00:00:00Z";
   const generateLog = [];
 
   const server = http.createServer(async (req, res) => {
@@ -64,6 +65,14 @@ export async function startFakeGemini(port) {
       return json(res, 200, { mode });
     }
     if (url.pathname === "/__log") return json(res, 200, generateLog);
+    // 새 버전 확인용 가짜 GitHub (커밋 날짜를 바꿔 가며 확인)
+    if (url.pathname.startsWith("/repos/") && url.pathname.endsWith("/commits")) {
+      return json(res, 200, [{ sha: "abc123def4567890", commit: { committer: { date: githubDate } } }]);
+    }
+    if (url.pathname === "/__github-date") {
+      githubDate = url.searchParams.get("date") ?? githubDate;
+      return json(res, 200, { githubDate });
+    }
     if (url.pathname === "/__reset") {
       mode = "ok";
       rejectedOnce = false;

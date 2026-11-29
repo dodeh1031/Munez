@@ -82,6 +82,9 @@ async function startApp(fakeUrl) {
       GEMINI_MODEL: "gemini-4-argon",
       GEMINI_MOCK: "",
       GEMINI_THINKING_LEVEL: "",
+      // 새 버전 확인: 가짜 GitHub에 묻고, ZIP으로 받은 것처럼 (저장소 안에서 돌리므로)
+      UPDATE_CHECK_URL: fakeUrl,
+      UPDATE_INSTALL_KIND: "zip",
     },
   });
   cleanups.push(async () => {

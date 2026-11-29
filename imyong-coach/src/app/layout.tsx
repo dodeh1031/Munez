@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { RecoveryWatcher } from "@/components/layout/RecoveryWatcher";
 import { UnloadGuard } from "@/components/layout/UnloadGuard";
+import { UpdateNotice } from "@/components/layout/UpdateNotice";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <AppHeader />
+        <UpdateNotice />
         <UnloadGuard />
         <RecoveryWatcher />
         <main className="flex-1">{children}</main>
