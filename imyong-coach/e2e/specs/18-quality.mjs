@@ -1,5 +1,5 @@
 // 피드백 품질: 모범 피드백 예시(리포트에서 고르기 → 다음 분석 지시문에 포함) · 점수 안정화(두 번 채점 평균)
-import { analyze, localRecords, selectVideo } from "../lib/app.mjs";
+import { analyze, localRecords, openAdvanced, selectVideo } from "../lib/app.mjs";
 
 export const title = "모범 피드백 예시 · 점수 안정화";
 
@@ -30,6 +30,9 @@ export default async function run(t) {
 
   t.step("2. 입력 화면에서 확인 · 점수 안정화 켜기 → 두 번 채점");
   await page.click("header >> text=새 분석");
+  await openAdvanced(page);
+  const toggleText = await visible('button[aria-controls="advanced-settings"]').innerText();
+  t.ok(toggleText.includes("모범 예시 3개"), `chip shows exemplars: ${toggleText.replace(/\n/g, " ")}`);
   const manager = visible('details:has(summary:has-text("모범 피드백 예시"))');
   t.ok((await manager.locator("summary").innerText()).includes("3/3개"), "manager shows 3/3");
   t.ok((await manager.locator("li").count()) === 3 && (await manager.locator('input[type=checkbox]').isChecked()), "3 items listed, used for next analysis");
@@ -67,6 +70,7 @@ export default async function run(t) {
 
   t.step("5. 예시 끄기 → 다음 분석에는 빠짐");
   await page.click("header >> text=새 분석");
+  await openAdvanced(page);
   await visible('details:has(summary:has-text("모범 피드백 예시")) input[type=checkbox]').uncheck();
   await visible('label:has-text("점수 안정화") input[type=checkbox]').uncheck();
   await page.fill("#prompt-text", "예시 끄기 확인");

@@ -6,8 +6,7 @@ import clsx from "clsx";
 import { CircleCheck, FileText, History, Sparkles, Timer, Video } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
-import { CustomRequestInput } from "@/components/input/CustomRequestInput";
-import { ExemplarManager } from "@/components/input/ExemplarManager";
+import { AdvancedSettings } from "@/components/input/AdvancedSettings";
 import { ModeToggle } from "@/components/input/ModeToggle";
 import { ModelPicker } from "@/components/input/ModelPicker";
 import { PlanBanner } from "@/components/input/PlanBanner";
@@ -60,10 +59,7 @@ export function AnalysisInputForm() {
             <ModelPicker />
           </div>
           <div className="border-t border-slate-100 pt-4">
-            <CustomRequestInput />
-          </div>
-          <div className="border-t border-slate-100 pt-4">
-            <ExemplarManager />
+            <AdvancedSettings />
           </div>
         </div>
       </Card>

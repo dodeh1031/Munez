@@ -4,9 +4,8 @@ import { useEffect } from "react";
 import clsx from "clsx";
 import { CircleAlert, Cpu } from "lucide-react";
 import type { GeminiClientConfig } from "@/lib/gemini/events";
-import { loadSavedModel, loadStabilize, saveModelChoice, saveStabilize } from "@/lib/modelChoice";
+import { loadSavedModel, loadStabilize, saveModelChoice } from "@/lib/modelChoice";
 import { useSessionStore } from "@/lib/store";
-import { ConnectionCheck } from "./ConnectionCheck";
 
 /** 분석 모델 선택 — 분석할 때마다 고를 수 있고, 마지막 선택은 이 컴퓨터에 기억 */
 export function ModelPicker() {
@@ -14,7 +13,6 @@ export function ModelPicker() {
   const choice = useSessionStore((s) => s.modelChoice);
   const setServerConfig = useSessionStore((s) => s.setServerConfig);
   const setModelChoice = useSessionStore((s) => s.setModelChoice);
-  const stabilize = useSessionStore((s) => s.stabilize);
 
   useEffect(() => {
     if (config) return;
@@ -78,25 +76,6 @@ export function ModelPicker() {
           );
         })}
       </fieldset>
-      <label className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-        <input
-          type="checkbox"
-          checked={stabilize}
-          onChange={(e) => {
-            useSessionStore.getState().setStabilize(e.target.checked);
-            saveStabilize(e.target.checked);
-          }}
-          className="mt-0.5 size-4 accent-indigo-600"
-        />
-        <span>
-          <span className="font-medium text-slate-700">점수 안정화</span>{" "}
-          <span className="text-slate-500">— 같은 영상을 두 번 채점해 평균 내요</span>
-          <span className="mt-0.5 block text-xs text-slate-500">
-            점수가 덜 흔들리고, 두 번의 판단이 크게 갈린 기준을 따로 알려 줘요. 비용은 약 2배, 시간은 조금 더 걸려요.
-          </span>
-        </span>
-      </label>
-      <ConnectionCheck />
       {config.ignoredModel && (
         <p className="text-xs text-slate-400">
           .env.local에 적힌 &lsquo;{config.ignoredModel}&rsquo;는 목록에 없는 모델이라 쓰지 않아요.

@@ -1,5 +1,5 @@
 // 선생님 요청 사항: 예시 넣기 · 모드별 기억 · 요청에 포함 · 기록에 저장
-import { selectVideo } from "../lib/app.mjs";
+import { openAdvanced, selectVideo } from "../lib/app.mjs";
 
 export const title = "AI에게 요청할 점";
 
@@ -7,8 +7,18 @@ export default async function run(t) {
   const { page, errors, visible } = await t.open();
   const textarea = () => visible('textarea[placeholder^="예) 예시 대사는 짧게"]');
 
-  t.step("1. 요청 칸: 예시 넣기 · 기억");
+  t.step("0. 1단계 '고급 설정': 처음엔 접힘 · 켜진 것은 제목 줄에");
   await page.goto(`${t.base}/`);
+  const toggle = visible('button[aria-controls="advanced-settings"]');
+  await toggle.waitFor();
+  t.ok((await toggle.getAttribute("aria-expanded")) === "false" && !(await page.locator("#advanced-settings").isVisible()), "advanced settings collapsed by default");
+  t.ok((await toggle.innerText()).includes("연결 점검 전"), "chip: connection not checked yet");
+  await visible('input[name="analysis-model"]').first().waitFor();
+  t.ok((await visible('input[name="analysis-model"]').count()) === 2, "model choice stays visible");
+  await page.locator('section:has(h2:text("평가 모드"))').screenshot({ path: t.shot("step1-collapsed.png") });
+  await openAdvanced(page);
+
+  t.step("1. 요청 칸: 예시 넣기 · 기억");
   const box = visible('summary:has-text("AI에게 추가로 요청할 점")');
   await box.waitFor();
   await box.click();
@@ -16,8 +26,11 @@ export default async function run(t) {
   await visible('button:has-text("행동지원 장면을 특히 자세히 봐 줘.")').click();
   t.ok((await textarea().inputValue()) === "예시 대사는 2문장 이내로 짧게 써 줘.\n행동지원 장면을 특히 자세히 봐 줘.", "chips append lines");
   t.ok(await visible('button:has-text("예시 대사는 2문장 이내로 짧게 써 줘.")').isDisabled(), "used chip disabled");
+  t.ok((await toggle.innerText()).includes("요청 사항"), "chip: request set");
+  await page.locator('section:has(h2:text("평가 모드"))').screenshot({ path: t.shot("step1-open.png") });
   await page.reload();
   await textarea().waitFor();
+  t.ok((await toggle.getAttribute("aria-expanded")) === "true", "open state remembered after reload");
   t.ok((await textarea().inputValue()).includes("행동지원 장면"), "remembered after reload (details open when filled)");
   await visible('label:has-text("심층면접")').first().click();
   t.ok((await visible('summary:has-text("AI에게 추가로 요청할 점") >> text=심층면접용').count()) === 1, "per-mode box (interview empty)");

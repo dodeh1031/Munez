@@ -1,4 +1,6 @@
 // 연결 점검: 모두 정상(유료 등급) · 마지막 점검 기억 · 무료 등급 키(Neon 불가 / Hydrogen 정상) · 키 오류 · 결과 복사
+import { openAdvanced } from "../lib/app.mjs";
+
 export const title = "연결 점검";
 
 export default async function run(t) {
@@ -14,6 +16,7 @@ export default async function run(t) {
 
   t.step("1. 모두 정상 (가짜 서버는 Neon도 됨 → 유료 등급)");
   await page.goto(`${t.base}/`);
+  await openAdvanced(page);
   await panel.waitFor();
   await check();
   t.ok((await panel.locator("[role=status]").innerText()).includes("모두 정상이에요"), "summary: all good");
@@ -35,7 +38,9 @@ export default async function run(t) {
 
   t.step("2. 다시 열면 마지막 점검 결과");
   await page.reload();
+  await openAdvanced(page);
   await panel.locator('[data-testid="last-check"]').waitFor();
+  t.ok((await visible('button[aria-controls="advanced-settings"]').innerText()).includes("연결 정상"), "chip: connection ok");
   const lastText = await panel.locator('[data-testid="last-check"]').innerText();
   t.ok(lastText.includes("Hydrogen") && lastText.includes("정상") && lastText.includes("유료 등급"), `last check: ${lastText}`);
 

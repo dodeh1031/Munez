@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { analyze, importHistory, selectVideo } from "../lib/app.mjs";
+import { analyze, importHistory, openAdvanced, selectVideo } from "../lib/app.mjs";
 
 export const title = "요청 사항·모범 예시 동기화 · 전체 백업에 보관함 포함";
 
@@ -40,6 +40,7 @@ export default async function run(t) {
   try {
     t.step("1. 학교 PC: 요청 사항 쓰기 · 분석 후 모범 예시 저장 · 문제 보관");
     await page.goto(`${BASE}/`);
+    await openAdvanced(page);
     await visible('summary:has-text("AI에게 추가로 요청할 점")').click();
     await requestBox().fill("학교에서 쓴 요청: 발문을 특히 자세히 봐 줘.");
     await page.fill("#prompt-text", "학교에서 보관한 문제");
@@ -76,6 +77,7 @@ export default async function run(t) {
     await syncCard().locator('button:has-text("폴더 연결하기")').click();
     await syncCard().locator("text=요청 사항·모범 예시").waitFor({ timeout: 15000 });
     await page.click("header >> text=새 분석");
+    await openAdvanced(page);
     await requestBox().waitFor();
     t.ok((await requestBox().inputValue()).includes("학교에서 쓴 요청"), "request text arrived");
     const manager = visible('details:has(summary:has-text("모범 피드백 예시"))');
@@ -102,6 +104,7 @@ export default async function run(t) {
     await visible('li:has-text("학교에서 보관한 문제") button:has-text("불러오기")').click();
     await visible("text=을(를) 불러왔어요").waitFor();
     t.ok((await page.locator('section:has(h2:text("수업 조건 입력")) ul > li').count()) === 1, "problem sheet restored from the backup");
+    await openAdvanced(page);
     t.ok((await requestBox().inputValue()).includes("학교에서 쓴 요청"), "request restored from the backup");
 
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);

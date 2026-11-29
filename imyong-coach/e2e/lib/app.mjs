@@ -51,3 +51,11 @@ export const historyFile = (records) => ({ app: "imyong-coach", kind: "history",
 export async function importHistory(page, file) {
   await page.setInputFiles('input[type=file][accept="application/json,.json"]', file);
 }
+
+/** 입력 화면 1단계의 '고급 설정' 펼치기 (이미 펼쳐져 있으면 그대로) */
+export async function openAdvanced(page) {
+  const button = page.locator('button[aria-controls="advanced-settings"] >> visible=true');
+  await button.waitFor();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await page.locator("#advanced-settings >> visible=true").waitFor();
+}
