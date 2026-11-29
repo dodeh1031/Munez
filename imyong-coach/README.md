@@ -57,7 +57,7 @@ npm run dev                 # http://localhost:3000 (이 컴퓨터에서만 접�
 
 ## 기술 스택
 
-Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · zustand(세션 상태) · zod(리포트 스키마) · `@ffmpeg/ffmpeg`(브라우저 압축) · `@google/genai`(Gemini File API · Structured Output) · lucide-react(아이콘)
+Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · zustand(세션 상태) · zod(리포트 스키마) · `@ffmpeg/ffmpeg`(브라우저 압축) · `@google/genai`(Gemini File API · Structured Output) · lucide-react(아이콘) · Pretendard(글꼴, SIL OFL 1.1 — `pretendard` 패키지를 프로그램 안에 포함해 인터넷 없이도 어느 컴퓨터에서나 같은 글꼴로 보이며, 화면에 나온 글자 조각만 불러옴)
 
 ## 디렉터리 구조
 

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* 외부 폰트 다운로드 없이 OS 기본 한글 글꼴 사용 (오프라인 로컬 실행 대비) */
+  /* Pretendard는 layout.tsx에서 프로그램 안 파일로 불러옴 (외부 다운로드 없음). 나머지는 혹시 못 불러올 때의 OS 기본 글꼴 */
   --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic",
     "Noto Sans KR", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
