@@ -28,7 +28,7 @@ export function NextPracticeCard({ report }: { report: AnalysisReport }) {
               <span className="text-xs font-medium text-indigo-700">{item.label}</span>
               <p className="mt-0.5 text-sm leading-relaxed text-slate-800">{item.text}</p>
             </div>
-            <TimestampButton start={item.at} />
+            <TimestampButton start={item.at} className="self-start" />
           </li>
         ))}
       </ol>

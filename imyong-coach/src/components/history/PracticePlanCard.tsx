@@ -94,7 +94,7 @@ export function PracticePlanCard({
         title="다음 연습 계획"
         description={`${MODE_META[mode].label} 최근 ${plan.basis.count}회 기록(${fmtDay(plan.basis.from)}~${fmtDay(plan.basis.to)})에서 뽑았어요 · AI 비용 없음`}
       />
-      <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <div className="space-y-5">
           <section aria-label="집중할 기준">
             <h3 className="text-sm font-semibold text-slate-800">집중할 기준</h3>

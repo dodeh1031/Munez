@@ -64,7 +64,8 @@ export function AnalysisInputForm() {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* 영상 카드는 늘어나지 않고 스크롤을 따라와서, 긴 문제를 적는 동안에도 옆에 보임 */}
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <Card>
           <CardHeader
             step={2}
@@ -83,7 +84,7 @@ export function AnalysisInputForm() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="lg:sticky lg:top-20">
           <CardHeader step={3} title="연습 영상" description="파일을 올리거나 웹캠으로 바로 녹화하세요." />
           <div className="space-y-3 p-5">
             <VideoInput />
@@ -102,8 +103,13 @@ export function AnalysisInputForm() {
       </div>
 
       <div className="sticky bottom-4 z-20">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:p-4">
+          {/* 휴대폰: 화면을 덜 가리도록 한 줄 (꼭 필요한 영상 상태만) */}
+          <p className={clsx("flex items-center gap-1.5 text-sm sm:hidden", hasVideo ? "text-slate-700" : "text-slate-500")}>
+            {hasVideo ? <CircleCheck className="size-4 text-emerald-500" aria-hidden /> : <Video className="size-4 text-amber-500" aria-hidden />}
+            {hasVideo ? "영상 준비됨" : "영상 필요"}
+          </p>
+          <ul className="hidden flex-wrap gap-x-4 gap-y-1 text-sm sm:flex">
             <Check done label={`${MODE_META[mode].label} 모드`} icon={Sparkles} />
             <Check done={hasPrompt} label={hasPrompt ? "문제 입력됨" : "문제 (선택)"} icon={FileText} optional />
             <Check done={hasTime} label={hasTime ? "시간 조건 입력됨" : "시간 조건 (선택)"} icon={Timer} optional />
@@ -113,7 +119,7 @@ export function AnalysisInputForm() {
           <div className="flex items-center gap-2">
             <Link
               href="/report"
-              className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              className="hidden rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 sm:block"
             >
               샘플 리포트 보기
             </Link>

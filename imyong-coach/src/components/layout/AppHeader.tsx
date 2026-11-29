@@ -11,7 +11,8 @@ export function AppHeader() {
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white">
             <GraduationCap className="size-5" aria-hidden />
           </span>
-          <span className="truncate font-semibold tracking-tight">임용 2차 AI 코치</span>
+          {/* 휴대폰에서는 글자가 잘려 '임'만 보이므로 로고만 (이름은 화면 읽기용으로 남김) */}
+          <span className="sr-only truncate font-semibold tracking-tight sm:not-sr-only">임용 2차 AI 코치</span>
           <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 sm:inline">
             심층면접 · 수업실연
           </span>

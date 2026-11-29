@@ -112,7 +112,7 @@ function SessionDashboard() {
   const banner = isSample && !waiting ? (
     <p className="mb-4 flex flex-wrap items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
       <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-[12rem] flex-1">
         지금 보이는 리포트는 <b>{MODE_META[report.mode].label} 채점표 미리보기용 샘플 데이터</b>입니다.
         {video
           ? " 입력 화면에서 'AI 분석 시작'을 누르면 내 영상의 실제 분석 결과로 바뀝니다."
