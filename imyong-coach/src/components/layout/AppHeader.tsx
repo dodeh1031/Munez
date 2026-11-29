@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GraduationCap } from "lucide-react";
+import { CircleHelp, GraduationCap } from "lucide-react";
 import { FolderSyncBadge } from "@/components/layout/FolderSyncBadge";
 import { NavLink } from "@/components/layout/NavLink";
 
@@ -21,6 +21,10 @@ export function AppHeader() {
           <NavLink href="/">새 분석</NavLink>
           <NavLink href="/report">리포트</NavLink>
           <NavLink href="/history">기록</NavLink>
+          <NavLink href="/guide">
+            <CircleHelp className="size-4 sm:hidden" aria-hidden />
+            <span className="sr-only sm:not-sr-only">사용 안내</span>
+          </NavLink>
         </nav>
       </div>
     </header>
