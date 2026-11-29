@@ -6,6 +6,7 @@ import { CircleAlert, Cpu } from "lucide-react";
 import type { GeminiClientConfig } from "@/lib/gemini/events";
 import { loadSavedModel, loadStabilize, saveModelChoice, saveStabilize } from "@/lib/modelChoice";
 import { useSessionStore } from "@/lib/store";
+import { ConnectionCheck } from "./ConnectionCheck";
 
 /** 분석 모델 선택 — 분석할 때마다 고를 수 있고, 마지막 선택은 이 컴퓨터에 기억 */
 export function ModelPicker() {
@@ -95,6 +96,7 @@ export function ModelPicker() {
           </span>
         </span>
       </label>
+      <ConnectionCheck />
       {config.ignoredModel && (
         <p className="text-xs text-slate-400">
           .env.local에 적힌 &lsquo;{config.ignoredModel}&rsquo;는 목록에 없는 모델이라 쓰지 않아요.

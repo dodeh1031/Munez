@@ -1,8 +1,10 @@
+import type { CheckEvent, CheckPayload } from "@/lib/check/types";
 import type { PracticeEvent, PracticeMeta, PracticePayload, PracticeResult } from "@/lib/practice/types";
 import type {
   AnalysisMeta,
   AnalyzeEvent,
   AnalyzePayload,
+  ErrorEvent,
   GeminiErrorCode,
   UploadEvent,
   UploadedFileInfo,
@@ -122,4 +124,24 @@ export async function practiceWithGemini(
   });
   if (!out) throw new GeminiClientError("BAD_RESPONSE", "확인 결과를 받지 못했습니다. 다시 시도해 주세요.");
   return out;
+}
+
+/** 연결 점검: 단계별 결과를 onEvent로 받음 (키·모델·결제 등급·영상 처리) */
+export async function checkConnection(
+  payload: CheckPayload,
+  opts: { signal: AbortSignal; onEvent: (e: CheckEvent) => void },
+): Promise<void> {
+  const res = await fetch("/api/gemini/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: opts.signal,
+  });
+  if (!res.ok && !res.headers.get("content-type")?.includes("ndjson")) {
+    throw new GeminiClientError("UNKNOWN", `로컬 서버 오류 (HTTP ${res.status}). 프로그램 검은 창(터미널)에 나온 오류를 확인하세요.`, `HTTP ${res.status}`);
+  }
+  await readNdjson<CheckEvent | ErrorEvent>(res, (e) => {
+    if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
+    opts.onEvent(e);
+  });
 }

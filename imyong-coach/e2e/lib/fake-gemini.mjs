@@ -5,6 +5,7 @@
 //   GET /__mode/<mode>  응답 방식 바꾸기 (아래 MODES)
 //   GET /__log          지금까지 받은 생성 요청 (payload 포함)
 //   GET /__reset        로그 비우고 ok로
+//   GET /__files        업로드 파일을 지운 횟수 (연결 점검 뒤 정리 확인)
 import http from "node:http";
 import { importApp } from "./load-ts.mjs";
 
@@ -53,6 +54,7 @@ export async function startFakeGemini(port) {
   let mode = "ok";
   let rejectedOnce = false;
   let fileGets = 0;
+  let filesDeleted = 0;
   let githubDate = "2020-01-01T00:00:00Z";
   const generateLog = [];
 
@@ -65,6 +67,7 @@ export async function startFakeGemini(port) {
       return json(res, 200, { mode });
     }
     if (url.pathname === "/__log") return json(res, 200, generateLog);
+    if (url.pathname === "/__files") return json(res, 200, { deleted: filesDeleted });
     // 새 버전 확인용 가짜 GitHub (커밋 날짜를 바꿔 가며 확인)
     if (url.pathname.startsWith("/repos/") && url.pathname.endsWith("/commits")) {
       return json(res, 200, [{ sha: "abc123def4567890", commit: { committer: { date: githubDate } } }]);
@@ -77,6 +80,7 @@ export async function startFakeGemini(port) {
       mode = "ok";
       rejectedOnce = false;
       generateLog.length = 0;
+      filesDeleted = 0;
       return json(res, 200, { ok: true });
     }
 
@@ -107,13 +111,32 @@ export async function startFakeGemini(port) {
       });
     }
 
-    // 구간 다시 연습 확인 (스트리밍 아님): 첫 번째는 '일부 개선', 그다음부터 '개선됨'
+    if (req.method === "DELETE" && /^\/v1(beta)?\/files\/abc$/.test(url.pathname)) {
+      filesDeleted++;
+      return json(res, 200, {});
+    }
+
+    // 스트리밍 아닌 생성: 연결 점검 · 구간 다시 연습 확인 (첫 번째는 '일부 개선', 그다음부터 '개선됨')
     const g = url.pathname.match(/^\/v1(?:beta)?\/models\/([^:]+):generateContent$/);
     if (req.method === "POST" && g) {
       const payload = JSON.parse(body.toString("utf8"));
       const userText = (payload.contents || []).flatMap((c) => c.parts || []).map((p) => p.text || "").join("\n");
-      generateLog.push({ model: g[1], mode, kind: "practice", payload, userText });
+      const isCheck = (userText + JSON.stringify(payload.systemInstruction || "")).includes("[연결 점검]");
+      generateLog.push({ model: g[1], mode, kind: isCheck ? "check" : "practice", payload, userText });
       if (mode === "bad-key") return error(res, 400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.");
+      if (mode === "paid-only" && g[1].includes("neon"))
+        return error(res, 429, "RESOURCE_EXHAUSTED", `Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: ${g[1]}`);
+      if (isCheck) {
+        const video = Boolean(payload.generationConfig?.responseJsonSchema);
+        const text = video ? JSON.stringify({ color: "파란색", hasSound: true, seconds: 3 }) : "OK";
+        return json(res, 200, {
+          candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP", index: 0 }],
+          usageMetadata: video
+            ? { promptTokenCount: 420, candidatesTokenCount: 20, totalTokenCount: 440 }
+            : { promptTokenCount: 12, candidatesTokenCount: 1, totalTokenCount: 13 },
+          modelVersion: g[1],
+        });
+      }
       const n = generateLog.filter((x) => x.kind === "practice").length;
       const result = {
         transcript: [

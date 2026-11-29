@@ -12,6 +12,8 @@ export interface ModelOption {
   description: string;
   /** 토큰 100만 개당 가격(USD, 유료 등급). 예상 비용 표시에만 씀 — 가격이 바뀌면 여기만 고치세요 */
   pricing?: { input: number; output: number };
+  /** 결제를 연결한 유료 등급 키에서만 쓸 수 있는 모델 (연결 점검이 이 모델로 등급을 알아봄) */
+  paidOnly?: boolean;
 }
 
 /** pricing 값의 기준 시점 (화면 안내용) */
@@ -31,6 +33,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     badge: "정밀 점검",
     description: "더 깊이 분석 · Hydrogen보다 비용 약 2배 · 결제를 연결한 유료 등급 키에서만 사용 가능",
     pricing: { input: 3, output: 15 },
+    paidOnly: true,
   },
 ];
 
