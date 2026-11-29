@@ -212,4 +212,10 @@ export default async function run(t) {
     { name: "Heami", lang: "ko_KR", localService: true },
   ];
   t.ok(examLib.pickKoreanVoice(vs).name === "Heami" && examLib.pickKoreanVoice(vs.slice(0, 2)).name === "online-ko" && examLib.pickKoreanVoice(vs.slice(0, 1)) === null, "prefers a local Korean voice, falls back to online, null if none");
+  t.step("12. 말하기: 학생 반응을 받는 감탄사는 군말로 세지 않음");
+  const { findSpeechHabits } = await importApp("src/lib/speech.ts");
+  const fillers = (txt) => findSpeechHabits(txt).filter((h) => h.kind === "filler").map((h) => h.word);
+  t.ok(fillers("아, 얘기는 하고 싶은데 생각할 시간이 필요하구나.").length === 0, "'아, …구나' is a reaction");
+  t.ok(fillers("어, 다소리가 거성이한테 도움을 요청했네. 어, 다소리는 어떤 도움을 요청했나요?").join() === "어", "'어, …네' reaction; sentence-start '어,' before a question counts");
+  t.ok(fillers("아… 그 부분은 음 잘 모르겠습니다.").join() === "아,음", "'아…' hesitation and '음' still count");
 }

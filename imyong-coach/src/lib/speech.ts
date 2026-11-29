@@ -13,6 +13,23 @@ export const PACE_REFERENCE = { min: 240, max: 320 } as const;
 const STRONG_FILLERS = new Set(["음", "으음", "음음", "어", "어어", "엄", "흠", "으"]);
 /** 뒤에 쉼표·말줄임표가 올 때만 군말로 보는 말 ("그 학생"의 '그'는 제외) */
 const WEAK_FILLERS = new Set(["그", "저", "아", "에"]);
+/**
+ * 가상 학생의 반응을 받는 감탄사: "아, 생각할 시간이 필요하구나." "어, 다소리가 도움을 요청했네."
+ * 수업실연에서 학생 반응을 말로 가정하는 표준 방식이라 군말로 세지 않음:
+ * '아,'는 항상, '어,'는 그 문장이 '~구나/~군요/~네요/~네'로 끝날 때 (문장 첫머리의 습관적인 '어,'는 그대로 셈)
+ */
+const REACTION_WORDS = new Set(["아", "어"]);
+const REACTION_ENDING = /(구나|군요|네요|네)\s*[.!?…~]*\s*$/;
+
+function isReaction(text: string, word: string, end: number): boolean {
+  if (!REACTION_WORDS.has(word) || !/^\s*,/.test(text.slice(end, end + 2))) return false;
+  // '아,'는 거의 언제나 학생 반응을 받는 말 ("아, 크다야" "아, 손을 들었구나"). 망설임은 '아…'로 적히므로 그때만 군말
+  if (word === "아") return true;
+  const rest = text.slice(end);
+  const stop = rest.search(/[.!?](\s|$)/);
+  const sentence = stop >= 0 ? rest.slice(0, stop + 1) : rest;
+  return REACTION_ENDING.test(sentence);
+}
 /** 습관적으로 반복되기 쉬운 말 (실제 의미로 쓴 경우도 포함될 수 있어 '후보'로 표시) */
 export const HABIT_WORDS = new Set(["이제", "약간", "그냥", "뭐", "막", "사실", "그러니까", "진짜", "일단"]);
 
@@ -33,6 +50,7 @@ export function findSpeechHabits(text: string): WordHit[] {
     const start = m.index ?? 0;
     const end = start + word.length;
     const after = text.slice(end, end + 2);
+    if (isReaction(text, word, end)) continue;
     if (STRONG_FILLERS.has(word) || (WEAK_FILLERS.has(word) && /^(\s*[,…~]|\.\.)/.test(after))) {
       hits.push({ word, start, end, kind: "filler" });
     } else if (HABIT_WORDS.has(word)) {
