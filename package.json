@@ -1,0 +1,14 @@
+{
+  "name": "munez-step-guide",
+  "private": true,
+  "description": "단계 안내 웹앱 개발용 도구 (ESLint)",
+  "scripts": {
+    "lint": "eslint index.html sw.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-html": "^8.2.1",
+    "globals": "^17.14.0"
+  }
+}
