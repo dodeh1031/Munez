@@ -1,6 +1,7 @@
+import javax.inject.Inject
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -24,19 +25,43 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
-
-    // 저장소 루트의 웹앱(index.html 등)을 빌드할 때 assets/web 으로 복사한다.
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/web"))
 }
 
-val syncWeb by tasks.registering(Copy::class) {
-    from("${rootDir}/..") {
-        include("index.html", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest")
+// 저장소 루트의 웹앱 파일(index.html 등)을 빌드할 때 assets/web 으로 복사한다.
+// AGP 9부터는 sourceSets 에 생성 폴더를 직접 넣을 수 없어서 Variant API 로 연결한다.
+abstract class SyncWebAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val webFiles: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun sync() {
+        fs.sync {
+            from(webFiles)
+            into(outputDir.dir("web"))
+        }
     }
-    into(layout.buildDirectory.dir("generated/web/web"))
 }
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(syncWeb) }
+
+val syncWeb = tasks.register<SyncWebAssets>("syncWeb") {
+    val repoRoot = rootDir.parentFile
+    webFiles.from(
+        listOf("index.html", "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest")
+            .map { repoRoot.resolve(it) }
+    )
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(syncWeb, SyncWebAssets::outputDir)
+    }
+}
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")

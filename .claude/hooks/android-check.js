@@ -33,7 +33,7 @@ if (mode === "run") {
   const isWin = process.platform === "win32";
   const androidDir = path.join(root, "android");
   // Android Studio와 같은 JDK를 쓴다: android/.gradle/config.properties 의 java.home (Gradle JDK 설정)
-  // Android Studio 내장 JBR(25)은 이 프로젝트의 Gradle 8.13 / Kotlin 2.0 과 맞지 않는다.
+  // Android Studio 내장 JBR 대신, 이 프로젝트에 지정된 Gradle JDK(지금은 21)를 써서 CI와 결과를 맞춘다.
   try {
     const props = fs.readFileSync(path.join(androidDir, ".gradle", "config.properties"), "utf8");
     const m = props.match(/^java\.home=(.+)$/m);

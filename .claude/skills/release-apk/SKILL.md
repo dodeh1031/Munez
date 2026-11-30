@@ -28,7 +28,7 @@ argument-hint: "<새 버전, 예: 0.2.0>"
 
 ## 3. 빌드
 
-- **JDK**: `android/.gradle/config.properties`의 `java.home`을 `JAVA_HOME`으로 쓴다. Android Studio의 이 프로젝트 Gradle JDK 설정과 같은 값이고, 지금은 JDK 21이다. Android Studio에 들어 있는 JBR은 JDK 25라서, 이 프로젝트의 Gradle 8.13·Kotlin 2.0.21이 버전 문자열을 해석하지 못하고 빌드가 실패한다.
+- **JDK**: `android/.gradle/config.properties`의 `java.home`을 `JAVA_HOME`으로 쓴다. Android Studio의 이 프로젝트 Gradle JDK 설정과 같은 값이고, 지금은 JDK 21이다. CI도 JDK 21로 빌드하므로, 같은 JDK를 써야 로컬·Android Studio·CI의 결과가 같다. Android Studio에 들어 있는 JBR(버전이 다를 수 있음)을 대신 쓰지 않는다.
 - **gradlew.bat은 절대 경로로** 부른다. 이 PC의 셸 환경은 현재 폴더의 실행 파일을 찾지 않아서 `gradlew.bat`만 쓰면 "찾을 수 없음"이 난다.
 - **순서**: `:app:lintDebug`를 먼저 돌리고, Lint 오류가 0개일 때만 `:app:assembleRelease`로 넘어간다. 경고는 막지 않는다.
 
