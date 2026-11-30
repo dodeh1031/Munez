@@ -826,7 +826,11 @@
     var teacherHold = { timer: null, fired: false, el: null };
     var recognition = null;
     var recognizing = false;
-    var SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // 안드로이드 앱(WebView)은 마이크 권한이 없어 음성 인식을 쓸 수 없으므로, 웹에서만 음성 명령을 켠다.
+    var IN_APP = location.hostname === "appassets.androidplatform.net";
+    var SpeechRecognitionAPI = IN_APP ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+    var voiceFailures = 0;        // 연달아 실패한 횟수 (말소리가 없어서 끝난 경우는 세지 않음)
+    var VOICE_MAX_FAILURES = 3;
 
     /* 앱(WebView)에서는 브라우저 기본 확인 창이 뜨지 않으므로 자체 대화상자를 쓴다. */
     function showDialog(msg, withCancel, onOk) {
@@ -1134,7 +1138,9 @@
         voiceRow.hidden = false;
         voiceStatus.hidden = false;
         voiceStatus.classList.toggle("on", !!(s.voiceCommands && recognizing));
-        voiceStatus.textContent = s.voiceCommands ? (recognizing ? "음성 명령을 듣고 있어요." : "음성 명령을 켜 두었어요.") : "";
+        voiceStatus.textContent = !s.voiceCommands ? "" :
+          voiceFailures >= VOICE_MAX_FAILURES ? "음성 명령을 쓸 수 없어요. 인터넷과 마이크를 확인해 주세요." :
+          recognizing ? "음성 명령을 듣고 있어요." : "음성 명령을 켜 두었어요.";
       } else {
         voiceRow.hidden = true;
         voiceStatus.hidden = true;
@@ -1204,6 +1210,7 @@
       clearTimeout(doneReturnTimer);
       state.stepIndex = 0;
       state.lastAction = "start";
+      voiceFailures = 0;  // 새 활동을 시작하면 음성 명령을 다시 시도한다
       showScreen("play");
       enterStep(true);
       syncVoice();
@@ -1512,7 +1519,8 @@
     }
 
     function startRecognition() {
-      if (!SpeechRecognitionAPI || !state.settings.voiceCommands || state.screen !== "play") {
+      if (!SpeechRecognitionAPI || !state.settings.voiceCommands || state.screen !== "play" ||
+          voiceFailures >= VOICE_MAX_FAILURES) {
         stopRecognition();
         return;
       }
@@ -1524,21 +1532,26 @@
         recognition.interimResults = false;
         recognition.maxAlternatives = 1;
         recognition.onresult = function (ev) {
+          voiceFailures = 0;
           var last = ev.results[ev.results.length - 1];
           if (last && last[0]) handleVoiceText(last[0].transcript);
         };
         recognition.onend = function () {
           recognizing = false;
-          if (state.settings.voiceCommands && state.screen === "play") {
-            setTimeout(startRecognition, 250);
+          if (state.settings.voiceCommands && state.screen === "play" && voiceFailures < VOICE_MAX_FAILURES) {
+            // 실패가 이어지면 다시 듣기 전에 점점 더 오래 기다린다 (0.25초 → 1초 → 4초)
+            setTimeout(startRecognition, 250 * Math.pow(4, voiceFailures));
           }
         };
         recognition.onerror = function (ev) {
           recognizing = false;
-          if (ev && (ev.error === "not-allowed" || ev.error === "service-not-allowed")) {
+          var err = ev && ev.error;
+          if (err === "not-allowed" || err === "service-not-allowed") {
             state.settings.voiceCommands = false;
             saveStore();
             if (state.screen === "teacher") renderTeacher();
+          } else if (err !== "no-speech" && err !== "aborted") {
+            voiceFailures++;  // network, audio-capture 등: 곧바로 다시 해도 같은 오류가 날 가능성이 크다
           }
         };
         recognition.start();
@@ -1707,6 +1720,7 @@
     function bindSwitch(id, key) {
       document.getElementById(id).addEventListener("click", function () {
         state.settings[key] = !state.settings[key];
+        if (key === "voiceCommands") voiceFailures = 0;  // 다시 켜면 처음부터 다시 시도
         saveStore();
         renderAll();
         syncVoice();
@@ -1769,8 +1783,7 @@
 
     // 안드로이드 앱(WebView)에서는 파일이 이미 기기 안에 있어 오프라인 캐시가 필요 없고,
     // 서비스 워커 요청이 assets로 연결되지 않아 등록도 실패하므로 웹에서만 등록한다.
-    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0 &&
-        location.hostname !== "appassets.androidplatform.net") {
+    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0 && !IN_APP) {
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
 
