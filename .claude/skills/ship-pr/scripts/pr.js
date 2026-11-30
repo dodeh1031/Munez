@@ -28,7 +28,9 @@ function findGh() {
 }
 
 async function api(p) {
-  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}${p}`, {
+  // GitHub API는 응답을 60초 캐시한다. 방금 만든 PR·막 끝난 CI를 놓치지 않도록 매번 다른 주소로 요청한다
+  const bust = `${p.includes("?") ? "&" : "?"}_=${Date.now()}`;
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}${p}${bust}`, {
     headers: { "User-Agent": "ship-pr", Accept: "application/vnd.github+json" }
   });
   if (!res.ok) throw new Error(`GitHub API ${res.status} (${p}). 비공개 저장소라면 gh auth login 이 필요해요`);
