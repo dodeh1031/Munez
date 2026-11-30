@@ -17,6 +17,7 @@ description: 단계 안내 앱의 index.html, sw.js, MainActivity.kt를 고치�
 - **터치와 제스처**: 지금은 pointer 이벤트(`pointerdown`/`pointerup`, `setPointerCapture`)와 `touch-action: none`으로 처리한다. 새 제스처가 `mouse*`, `click`만, 또는 hover에 기대면 터치에서 다르게 동작한다. 길게 누르기는 `contextmenu`나 텍스트 선택이 끼어들지 않는지 본다.
 - **뒤로 가기**: `MainActivity.handleOnBackPressed`는 앱을 바로 종료한다. 활동과 설정이 입력할 때마다 저장된다는 전제가 깔려 있다. 새 화면이나 입력 칸이 "저장 버튼을 눌러야 저장"되는 방식이면, 뒤로 가기에 입력한 내용이 사라진다.
 - **오프라인**: 새 파일(이미지, 소리, 스크립트)을 추가했다면 `sw.js`의 `SHELL` 목록에 넣을지 판단한다. 네트워크 우선 방식이라 한 번은 온라인에서 받아야 캐시에 들어간다.
+  서비스 워커는 웹에서만 등록된다(앱 주소 `appassets.androidplatform.net`에서는 건너뜀). 앱은 파일을 기기 안에서 읽어서 원래 오프라인으로 동작한다.
 - **외부 주소**: 앱은 `https://appassets.androidplatform.net/web/`에서 열린다. 절대 경로(`/icon.svg`)나 외부 CDN을 쓰면 WebView에서 못 찾을 수 있다. 상대 경로를 쓴다.
 
 ## 2. 실제로 확인

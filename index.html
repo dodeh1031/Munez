@@ -1767,7 +1767,10 @@
       if (!document.hidden && state.screen === "play" && !wakeLock) requestWake();
     });
 
-    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    // 안드로이드 앱(WebView)에서는 파일이 이미 기기 안에 있어 오프라인 캐시가 필요 없고,
+    // 서비스 워커 요청이 assets로 연결되지 않아 등록도 실패하므로 웹에서만 등록한다.
+    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0 &&
+        location.hostname !== "appassets.androidplatform.net") {
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
 
