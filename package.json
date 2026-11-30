@@ -3,7 +3,8 @@
   "private": true,
   "description": "단계 안내 웹앱 개발용 도구 (ESLint)",
   "scripts": {
-    "lint": "eslint index.html sw.js"
+    "lint": "eslint index.html sw.js",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
