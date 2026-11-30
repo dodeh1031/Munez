@@ -7,6 +7,17 @@
     "curriculum-kr-secondary": {
       "command": "npx",
       "args": ["-y", "korean-secondary-learning-map-mcp"]
+    },
+    "chrome-devtools": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    },
+    "a11y-accessibility": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "a11y-mcp-server"],
+      "env": {
+        "PUPPETEER_EXECUTABLE_PATH": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+      }
     }
   }
 }
