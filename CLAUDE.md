@@ -2,6 +2,12 @@
 
 특수교육용 앱. 학생이 활동(예: 손 씻기)을 한 단계씩 그림(이모지)·짧은 글·음성으로 안내받으며 따라 한다. 교사는 "교사" 버튼(활동 중에는 길게 누르기)으로 활동·보기·소리 설정을 바꾼다. 인터넷 없이 동작하고, 데이터는 기기 안(localStorage)에만 저장한다.
 
+## 개발 중단 (2026-12-01)
+- **이 앱은 더 개발하지 않는다.** 학생용 활동 안내 앱(`C:\Users\Do\StudioProjects\samsung-glasses-starter`, GitHub `dodeh1031/samsung-glasses-starter`)이 이 앱의 기능(단계 음성 안내, 고대비, 큰 글자, 말하기 속도, 타이머, 칭찬, 내보내기·가져오기 등)을 모두 포함한 상위 앱이라, 앞으로는 그 앱과 교사용 IEP 기록 앱(`iep-observation-app`)만 진행한다.
+- 이 저장소에는 다른 작업 브랜치(`claude/sleepy-carson-xnqt4y` imyong-coach, `claude/wizardly-darwin-b1i95e` 임용 자료 PDF)가 있어 보관(archive)하지 않는다.
+- Dependabot은 껐다(`.github/dependabot.yml` 삭제). CI와 Claude 훅은 그대로 둔다.
+- 아래 내용은 중단 전 기록이다.
+
 ## 현재 방향 (2026-12-01 결정)
 - **배포하지 않고 사용자 혼자 쓴다.** 쓰면서 점차 범위를 넓힌다.
 - 폰 설치는 **이 PC의 Android Studio에서 USB로 Run** 하는 방식 하나로만 한다. GitHub CI의 디버그 APK는 서명 키가 달라 덮어 설치가 안 되고, 지우고 다시 깔면 앱 안의 활동이 사라진다.
@@ -23,7 +29,7 @@
 ## 작업 흐름
 - 변경은 `/ship-pr` 스킬로: 새 브랜치 → 커밋 → 푸시 → PR → `/ship-pr check` → 사용자가 직접 병합 → `/ship-pr cleanup`. 기본 브랜치(`origin/HEAD`, 지금은 `claude/admiring-keller-w58yk5`)에 직접 커밋·푸시하지 않는다. Claude는 병합하지 않는다.
 - 사용자는 **바꿀 파일과 내용을 먼저 보고 승인한 뒤** 적용하기를 원한다. 응답은 한국어로.
-- 자동 검사: Claude 훅(빌드 복사본 편집 차단, 문법, ESLint, 안드로이드 컴파일·Lint, 세션 시작 준비 확인), pre-commit(스테이징된 웹 파일 ESLint), GitHub Actions CI(웹 ESLint, 안드로이드 Lint·디버그 APK), Dependabot(npm·Gradle 매주, Actions 매달).
+- 자동 검사: Claude 훅(빌드 복사본 편집 차단, 문법, ESLint, 안드로이드 컴파일·Lint, 세션 시작 준비 확인), pre-commit(스테이징된 웹 파일 ESLint), GitHub Actions CI(웹 ESLint, 안드로이드 Lint·디버그 APK). Dependabot(npm·Gradle 매주, Actions 매달)은 개발 중단과 함께 껐다.
 - 스킬: `/ship-pr`, `/new-activity`, `/release-apk`, `webview-check`. MCP: 교육과정(초·중등), Chrome DevTools, 접근성 검사(axe-core).
 - GitHub의 `claude/sleepy-carson-xnqt4y`(imyong-coach), `claude/wizardly-darwin-b1i95e`(임용 자료 PDF)는 이 앱과 상관없는 작업 브랜치다. 지우지 않는다.
 
