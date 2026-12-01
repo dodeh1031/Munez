@@ -27,13 +27,14 @@ argument-hint: "[바꾼 내용 요약] | check | cleanup"
 5. PR 제목·설명은 한국어로: 요약 / 변경 / 확인한 것 / 참고, 마지막 줄 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. 설명은 임시 폴더의 파일로 저장한다.
 6. `node .claude/skills/ship-pr/scripts/pr.js open <브랜치> "<제목>" <설명파일>`
    - gh에 로그인돼 있으면 바로 PR을 만들고, 아니면 미리 채운 PR 페이지를 기본 브라우저로 연다.
+   - Git Bash에서는 `MSYS_NO_PATHCONV=1`을 앞에 붙여 실행한다. 제목이 `/`로 시작하면 Git Bash가 경로로 착각해 `C:/Program Files/Git/...`로 바꿔 버린다.
 7. 사용자에게 CI ✅를 확인한 뒤 병합하라고 안내한다.
 
 ## 2. 확인 (`check`)
 `node .claude/skills/ship-pr/scripts/pr.js status <브랜치 또는 PR 번호> [설명파일] ["<제목>"]`
 - PR 상태, 제목·설명 일치 여부, CI 작업별 결과·시간, 병합 가능 여부, 올라간 파일(APK 등)을 보여 준다.
 - CI가 진행 중이면 결과를 지어내지 않고 진행 중이라고 알린다. 반복 조회(폴링)하지 않고, 사용자가 다시 요청하면 한 번 더 본다.
-- 실패하면 원인을 찾는다. 작업 로그는 로그인해야 볼 수 있으니, 필요하면 해당 브랜치를 `git worktree add`로 임시 폴더에 꺼내 같은 명령을 로컬에서 재현한다.
+- 실패하면 `status`가 보여 주는 실패 로그 끝부분(gh 로그인 시)으로 원인을 찾는다. 더 필요하면 `gh run view <실행 번호> --log-failed`로 전체를 보거나, 해당 브랜치를 `git worktree add`로 임시 폴더에 꺼내 같은 명령을 로컬에서 재현한다.
 
 ## 3. 정리 (`cleanup`)
 1. `pr.js status`로 PR이 **병합됐는지** 확인한다. 병합 전이면 멈춘다.
