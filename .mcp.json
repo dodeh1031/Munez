@@ -1,12 +1,12 @@
 {
   "mcpServers": {
     "curriculum-kr": {
-      "command": "npx",
-      "args": ["-y", "korean-elementary-learning-map-mcp"]
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "korean-elementary-learning-map-mcp"]
     },
     "curriculum-kr-secondary": {
-      "command": "npx",
-      "args": ["-y", "korean-secondary-learning-map-mcp"]
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "korean-secondary-learning-map-mcp"]
     },
     "chrome-devtools": {
       "command": "cmd",
