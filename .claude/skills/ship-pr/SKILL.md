@@ -27,6 +27,7 @@ argument-hint: "[바꾼 내용 요약] | check | cleanup"
 5. PR 제목·설명은 한국어로: 요약 / 변경 / 확인한 것 / 참고, 마지막 줄 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. 설명은 임시 폴더의 파일로 저장한다.
 6. `node .claude/skills/ship-pr/scripts/pr.js open <브랜치> "<제목>" <설명파일>`
    - gh에 로그인돼 있으면 바로 PR을 만들고, 아니면 미리 채운 PR 페이지를 기본 브라우저로 연다.
+   - Git Bash에서는 `MSYS_NO_PATHCONV=1`을 앞에 붙여 실행한다. 제목이 `/`로 시작하면 Git Bash가 경로로 착각해 `C:/Program Files/Git/...`로 바꿔 버린다.
 7. 사용자에게 CI ✅를 확인한 뒤 병합하라고 안내한다.
 
 ## 2. 확인 (`check`)
