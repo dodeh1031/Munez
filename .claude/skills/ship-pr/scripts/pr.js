@@ -2,7 +2,7 @@
 // ship-pr 도우미 (저장소 루트에서 실행)
 //   node pr.js open <브랜치> "<제목>" <설명파일> [--dry-run]
 //   node pr.js status <브랜치|PR번호> [설명파일] ["<제목>"]
-// 공개 저장소는 로그인 없이 GitHub API로 확인한다. gh에 로그인돼 있으면 PR 생성에 gh를 쓴다.
+// gh에 로그인돼 있으면 PR 생성·조회·실패 로그에 gh를 쓰고, 아니면 공개 GitHub API로 조회한다.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -19,15 +19,21 @@ const owner = rm[1], repo = rm[2];
 const base = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
 const norm = (s) => (s || "").trim().replace(/\r\n/g, "\n");
 
-function findGh() {
+function findGh() {          // 시작할 때 한 번만 확인해서 GH 에 담아 둔다
   for (const c of ["gh", "C:\\Program Files\\GitHub CLI\\gh.exe"]) {
     const r = spawnSync(c, ["auth", "status"], { encoding: "utf8" });
     if (!r.error && r.status === 0) return c;
   }
   return null;
 }
+const GH = findGh();
 
 async function api(p) {
+  // gh에 로그인돼 있으면 gh api로 조회한다 (한도가 넉넉하고 캐시가 없다). 실패하면 공개 API로 넘어간다
+  if (GH) {
+    const r = spawnSync(GH, ["api", `repos/${owner}/${repo}${p}`], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+    if (r.status === 0) return JSON.parse(r.stdout);
+  }
   // GitHub API는 응답을 60초 캐시한다. 방금 만든 PR·막 끝난 CI를 놓치지 않도록 매번 다른 주소로 요청한다
   const bust = `${p.includes("?") ? "&" : "?"}_=${Date.now()}`;
   const res = await fetch(`https://api.github.com/repos/${owner}/${repo}${p}${bust}`, {
@@ -50,7 +56,7 @@ function openInBrowser(url) {
 
 async function open(branch, title, bodyFile, dryRun) {
   const body = fs.readFileSync(bodyFile, "utf8").trim();
-  const gh = findGh();
+  const gh = GH;
   if (gh && !dryRun) {
     const r = spawnSync(gh, ["pr", "create", "--repo", `${owner}/${repo}`, "--base", base, "--head", branch,
       "--title", title, "--body-file", bodyFile], { encoding: "utf8" });
@@ -75,7 +81,7 @@ async function status(ref, bodyFile, title) {
     num = list[0].number;
   }
   const pr = await api(`/pulls/${num}`);
-  console.log(`PR #${pr.number} [${pr.merged ? "병합됨" : pr.state}] ${pr.html_url}`);
+  console.log(`PR #${pr.number} [${pr.merged ? "병합됨" : pr.state}] ${pr.html_url}  (조회: ${GH ? "gh" : "공개 API"})`);
   console.log(`  ${pr.base.ref} ← ${pr.head.ref} (${pr.head.sha.slice(0, 7)}), 커밋 ${pr.commits}개, 파일 ${pr.changed_files}개`);
   if (title) console.log(`  제목: ${pr.title === title ? "일치" : "다름 → " + JSON.stringify(pr.title)}`);
   else console.log(`  제목: ${pr.title}`);
@@ -98,6 +104,21 @@ async function status(ref, bodyFile, title) {
     for (const a of (await api(`/actions/runs/${wr[0].id}/artifacts`)).artifacts || [])
       console.log(`  올라간 파일: ${a.name} ${(a.size_in_bytes / 1048576).toFixed(2)}MB (만료 ${a.expires_at.slice(0, 10)})`);
     console.log(`  실행 화면: ${wr[0].html_url}`);
+    // 실패한 작업이 있고 gh에 로그인돼 있으면, 실패 로그에서 오류 부분을 바로 보여 준다.
+    // 로그 끝에는 정리 단계가 길게 붙으므로, 마지막 "##[error]" 줄과 그 앞 24줄(도구가 낸 오류 내용)을 고른다.
+    const failed = wr.some((r) => r.conclusion === "failure");
+    if (failed && GH) {
+      const lg = spawnSync(GH, ["run", "view", String(wr[0].id), "--repo", `${owner}/${repo}`, "--log-failed"],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      // 각 줄 앞의 "작업이름<TAB>단계<TAB>시각 " 을 떼어 읽기 쉽게 한다
+      const lines = (lg.stdout || "").split(/\r?\n/)
+        .map((l) => l.split("\t").slice(2).join("\t").replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/, ""));
+      let end = -1;
+      for (let i = lines.length - 1; i >= 0; i--) if (/^##\[error\]/.test(lines[i])) { end = i; break; }
+      const pick = (end >= 0 ? lines.slice(Math.max(0, end - 24), end + 1) : lines.slice(-30))
+        .filter((l, i, a) => !(l.trim() === "" && (a[i - 1] || "").trim() === ""));
+      if (pick.some((l) => l.trim())) console.log("  실패 로그 (오류 부분):\n" + pick.map((l) => "    " + l).join("\n"));
+    }
   }
 }
 
