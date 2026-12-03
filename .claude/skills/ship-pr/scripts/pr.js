@@ -16,17 +16,31 @@ const remote = git("remote", "get-url", "origin");
 const rm = remote.match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?$/);
 if (!rm) { console.error("origin이 GitHub 저장소가 아니에요: " + remote); process.exit(1); }
 const owner = rm[1], repo = rm[2];
-const base = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
 const norm = (s) => (s || "").trim().replace(/\r\n/g, "\n");
 
 function findGh() {          // 시작할 때 한 번만 확인해서 GH 에 담아 둔다
+  // `gh auth status`는 토큰이 정상이어도 실패할 수 있어(클라우드 세션), 이 저장소를 실제로 읽어 보는 것으로 확인한다
   for (const c of ["gh", "C:\\Program Files\\GitHub CLI\\gh.exe"]) {
-    const r = spawnSync(c, ["auth", "status"], { encoding: "utf8" });
-    if (!r.error && r.status === 0) return c;
+    const r = spawnSync(c, ["api", `repos/${owner}/${repo}`, "--jq", ".default_branch"], { encoding: "utf8" });
+    if (!r.error && r.status === 0) return { cmd: c, defaultBranch: r.stdout.trim() };
   }
   return null;
 }
-const GH = findGh();
+const GHINFO = findGh();
+const GH = GHINFO && GHINFO.cmd;
+
+// 기본 브랜치: origin/HEAD가 있으면 그것, 없으면(새로 받은 클론·클라우드 세션) GitHub가 알려 주는 값
+function findBase() {
+  try {
+    return execFileSync("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().replace(/^origin\//, "");
+  } catch (e) {
+    if (GHINFO && GHINFO.defaultBranch) return GHINFO.defaultBranch;
+    console.error("기본 브랜치를 알 수 없어요. `git remote set-head origin <브랜치>` 를 실행하거나 gh 로그인을 확인하세요.");
+    process.exit(1);
+  }
+}
+const base = findBase();
 
 async function api(p) {
   // gh에 로그인돼 있으면 gh api로 조회한다 (한도가 넉넉하고 캐시가 없다). 실패하면 공개 API로 넘어간다
@@ -58,8 +72,9 @@ async function open(branch, title, bodyFile, dryRun) {
   const body = fs.readFileSync(bodyFile, "utf8").trim();
   const gh = GH;
   if (gh && !dryRun) {
-    const r = spawnSync(gh, ["pr", "create", "--repo", `${owner}/${repo}`, "--base", base, "--head", branch,
-      "--title", title, "--body-file", bodyFile], { encoding: "utf8" });
+    // `gh pr create`(GraphQL)는 클라우드 세션에서 막혀 있어 REST로 만든다
+    const r = spawnSync(gh, ["api", "-X", "POST", `repos/${owner}/${repo}/pulls`, "-f", `title=${title}`,
+      "-f", `head=${branch}`, "-f", `base=${base}`, "-F", `body=@${bodyFile}`, "--jq", ".html_url"], { encoding: "utf8" });
     process.stdout.write(r.stdout || ""); process.stderr.write(r.stderr || "");
     process.exit(r.status || 0);
   }

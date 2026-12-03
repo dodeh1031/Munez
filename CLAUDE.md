@@ -13,11 +13,11 @@
 - 폰 설치는 **이 PC의 Android Studio에서 USB로 Run** 하는 방식 하나로만 한다. GitHub CI의 디버그 APK는 서명 키가 달라 덮어 설치가 안 되고, 지우고 다시 깔면 앱 안의 활동이 사라진다.
 - 활동 백업은 교사 설정의 **내보내기**(`단계안내-활동.json`)로 한다.
 
-## 범위를 넓힐 때 할 일 (아직 하지 않음)
+## 범위를 넓힐 때 할 일 (4번 외에는 아직 하지 않음)
 1. **다른 사람에게 처음 주기 전에 서명 키(키스토어)를 만든다.** 이후 모든 업데이트에 같은 키가 필요하다. 키 파일·비밀번호는 git에 올리지 않는다(`keystore.properties` 등을 .gitignore에).
 2. 학교 기기 몇 대: 서명된 릴리스 APK (`/release-apk`).
 3. Play 스토어: `targetSdk` 36 이상 필수(2026-08-31부터, 지금은 35), AAB(`bundleRelease`), 개발자 계정, 개인정보처리방침, 데이터 보안 양식, 아동 대상이면 가족 정책.
-4. 함께 정리할 Lint 경고: `allowBackup` → `dataExtractionRules`(백업 안 함 유지), `mipmap-anydpi-v26` → `mipmap-anydpi`, 적응형 아이콘에 `<monochrome>` 추가.
+4. ✅ 완료(2026-12-03, [PR #18](https://github.com/dodeh1031/Munez/pull/18)) — Lint 경고 정리: `allowBackup` → `dataExtractionRules`(백업 안 함 유지), `mipmap-anydpi-v26` → `mipmap-anydpi`, 적응형 아이콘에 `<monochrome>` 추가.
 5. 웹 공개(예: GitHub Pages)는 저장소가 공개라 주소를 아는 누구나 열 수 있다는 점을 먼저 확인한다.
 
 ## 구조
