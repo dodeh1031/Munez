@@ -8,8 +8,8 @@ import path from "node:path";
  * git으로 받은 폴더는 시작하기.bat이 실행할 때마다 자동으로 받으므로 확인하지 않습니다.
  * GitHub에는 저장소·브랜치 이름만 보내며(개인 정보 없음), 결과는 6시간 동안 기억합니다.
  */
-export const UPDATE_REPO = process.env.UPDATE_REPO?.trim() || "dodeh1031/Munez";
-export const UPDATE_BRANCH = process.env.UPDATE_BRANCH?.trim() || "claude/sleepy-carson-xnqt4y";
+export const UPDATE_REPO = process.env.UPDATE_REPO?.trim() || "dodeh1031/imyong-coach";
+export const UPDATE_BRANCH = process.env.UPDATE_BRANCH?.trim() || "main";
 const CACHE_MS = 6 * 60 * 60 * 1000;
 /** 빌드와 같은 커밋인데 시계 차이로 '새 버전'이라고 하지 않도록 */
 const MARGIN_MS = 10 * 60 * 1000;

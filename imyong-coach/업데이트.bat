@@ -41,7 +41,7 @@ rem ── git으로 받은 폴더는 시작하기.bat이 실행할 때마다 �
 if exist "..\.git" goto :git_folder
 if exist ".git" goto :git_folder
 
-set "URL=https://github.com/dodeh1031/Munez/archive/refs/heads/claude/sleepy-carson-xnqt4y.zip"
+set "URL=https://github.com/dodeh1031/imyong-coach/archive/refs/heads/main.zip"
 set "WORK=%TEMP%\imyong-update"
 if exist "%WORK%" rmdir /s /q "%WORK%"
 mkdir "%WORK%"
