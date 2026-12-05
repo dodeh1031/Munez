@@ -5,6 +5,7 @@
 ## 개발 중단 (2026-12-01)
 - **이 앱은 더 개발하지 않는다.** 학생용 활동 안내 앱(`C:\Users\Do\StudioProjects\samsung-glasses-starter`, GitHub `dodeh1031/samsung-glasses-starter`)이 이 앱의 기능(단계 음성 안내, 고대비, 큰 글자, 말하기 속도, 타이머, 칭찬, 내보내기·가져오기 등)을 모두 포함한 상위 앱이라, 앞으로는 그 앱과 교사용 IEP 기록 앱(`iep-observation-app`)만 진행한다.
 - 이 저장소에는 다른 작업 브랜치(`claude/sleepy-carson-xnqt4y` imyong-coach, `claude/wizardly-darwin-b1i95e` 임용 자료 PDF)가 있어 보관(archive)하지 않는다.
+- 임용 2차 AI 코치(imyong-coach)는 2026-12-05에 독립 저장소 `dodeh1031/imyong-coach`(공개, 기본 브랜치 `main`)로 옮겼다. 앞으로 코치는 거기서 고친다. 예전 `claude/sleepy-carson-xnqt4y` 브랜치에는 새 주소를 쓰는 판(`cafba3f`)을 마지막으로 올려, 예전 주소에서 ZIP으로 받은 폴더가 `업데이트.bat` 한 번으로 새 주소로 넘어가게 했다. **이 브랜치는 지우거나 이름을 바꾸지 않고, 이 저장소도 비공개로 바꾸지 않는다**(아직 넘어가지 않은 예전 폴더가 이 주소로 새 버전을 확인한다).
 - Dependabot은 껐다(`.github/dependabot.yml` 삭제). CI와 Claude 훅은 그대로 둔다.
 - 아래 내용은 중단 전 기록이다.
 
@@ -31,7 +32,7 @@
 - 사용자는 **바꿀 파일과 내용을 먼저 보고 승인한 뒤** 적용하기를 원한다. 응답은 한국어로.
 - 자동 검사: Claude 훅(빌드 복사본 편집 차단, 문법, ESLint, 안드로이드 컴파일·Lint, 세션 시작 준비 확인), pre-commit(스테이징된 웹 파일 ESLint), GitHub Actions CI(웹 ESLint, 안드로이드 Lint·디버그 APK). Dependabot(npm·Gradle 매주, Actions 매달)은 개발 중단과 함께 껐다.
 - 스킬: `/ship-pr`, `/new-activity`, `/release-apk`, `webview-check`. MCP: 교육과정(초·중등), Chrome DevTools, 접근성 검사(axe-core).
-- GitHub의 `claude/sleepy-carson-xnqt4y`(imyong-coach), `claude/wizardly-darwin-b1i95e`(임용 자료 PDF)는 이 앱과 상관없는 작업 브랜치다. 지우지 않는다.
+- GitHub의 `claude/sleepy-carson-xnqt4y`(예전 imyong-coach, 지금은 `dodeh1031/imyong-coach` — 위 '개발 중단' 참고), `claude/wizardly-darwin-b1i95e`(임용 자료 PDF)는 이 앱과 상관없는 작업 브랜치다. 지우지 않는다.
 
 ## 이 PC에서 알아 둘 것
 - 안드로이드 빌드는 `android/.gradle/config.properties`의 `java.home`(JDK 21)을 `JAVA_HOME`으로 쓰고, `gradlew.bat`은 절대 경로로 부른다.
